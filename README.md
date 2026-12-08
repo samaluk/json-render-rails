@@ -6,7 +6,7 @@ spec, and render the result as Rails HTML. Stimulus handles streaming and
 browser-local state. Turbo fits the generated UI into your existing pages
 and forms.
 
-**[Quickstart](docs/getting-started.md)** · **[Examples](docs/examples.md)** · **[Agent index](llms.txt)**
+**[Documentation](https://samaluk.github.io/json-render-rails/)** · **[Quickstart](docs/getting-started.md)** · **[Examples](docs/examples.md)** · **[Agent index](llms.txt)**
 
 ## Render your first spec
 
@@ -46,9 +46,11 @@ incremental updates in the [streaming guide](docs/streaming.md).
 
 ## Run the Rails playground
 
-From a checkout, use Ruby 4.0.10, Node.js 24 or 26, and npm.
+Use Ruby 4.0.10, Node.js 24 or 26, and npm.
 
 ```sh
+git clone https://github.com/samaluk/json-render-rails.git
+cd json-render-rails
 bin/setup
 bin/playground
 ```

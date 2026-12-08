@@ -8,6 +8,8 @@ Gem::Specification.new do |spec|
   spec.authors = ["json-render-rails contributors"]
   spec.summary = "Render json-render specs with Rails, ViewComponent and Stimulus"
   spec.description = "Expose a catalog of typed ViewComponents, query authorized Rails records and render streaming json-render specs."
+  spec.homepage = "https://samaluk.github.io/json-render-rails/"
+  spec.metadata["source_code_uri"] = "https://github.com/samaluk/json-render-rails"
   spec.license = "Apache-2.0"
   spec.required_ruby_version = ">= 3.3"
   spec.files = Dir[

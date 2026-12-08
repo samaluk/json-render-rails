@@ -2,6 +2,7 @@
 
 Render a flat json-render spec with a Rails ViewComponent. The example starts
 with a complete spec, so the page can render before you connect a generator.
+[Documentation site](https://samaluk.github.io/json-render-rails/).
 
 ## Install from source
 
@@ -10,7 +11,8 @@ build uses Ruby 4.0.10, Node.js 24 or 26, and npm. Confirm the Rails and
 ViewComponent versions for your app before adding the gem. [Verified versions](verification.md#verified-dependency-versions).
 
 ```sh
-cd /path/to/json-render-rails
+git clone https://github.com/samaluk/json-render-rails.git
+cd json-render-rails
 bundle install
 npm ci
 bin/build
