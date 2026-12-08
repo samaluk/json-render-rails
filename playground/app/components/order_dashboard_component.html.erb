@@ -1,0 +1,14 @@
+<section class="dashboard" aria-labelledby="result-title">
+  <div class="dashboard-header">
+    <h2 id="result-title"><%= @title %></h2>
+    <%= controls %>
+  </div>
+  <% if metrics.any? %>
+    <dl class="metrics">
+      <% metrics.each do |metric| %>
+        <%= metric %>
+      <% end %>
+    </dl>
+  <% end %>
+  <div class="orders"><%= content %></div>
+</section>

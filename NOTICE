@@ -1,0 +1,9 @@
+json-render-rails
+Copyright 2026 json-render-rails contributors
+
+The browser distribution and reference tests use json-render, Copyright
+2025 Vercel Inc., under the Apache License 2.0. The adapter targets upstream
+v0.23.2, commit c926907855d95dde328264350ac5464b60be201d.
+
+The browser bundle includes Zod and morphdom and imports Stimulus from the
+host application. Third-party license texts are in licenses/.

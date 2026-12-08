@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="turbo-cache-control" content="no-cache">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Orders playground · json-render-rails</title>
+    <%= csrf_meta_tags %>
+    <%= csp_meta_tag %>
+    <link rel="stylesheet" href="/playground.css" data-turbo-track="reload">
+    <script type="importmap" data-turbo-track="reload">
+      {"imports":{"@hotwired/stimulus":"/stimulus.js","@hotwired/turbo-rails":"/turbo.js","@json-render-rails/stimulus":"/json-render-rails.js"}}
+    </script>
+    <script type="module" src="/playground.js" data-turbo-track="reload"></script>
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="container header-content">
+        <%= link_to "json-render-rails", root_path, class: "brand" %>
+        <%= link_to "Component example", component_example_path %>
+      </div>
+    </header>
+    <main class="container">
+      <%= yield %>
+    </main>
+  </body>
+</html>

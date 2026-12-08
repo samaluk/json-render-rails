@@ -1,0 +1,32 @@
+<%= turbo_frame_tag "orders_workspace" do %>
+  <div class="workspace">
+    <div class="intro">
+      <div>
+        <h1>Orders playground</h1>
+        <p>Ask about the orders in your demo account. The dashboard builds as results arrive.</p>
+      </div>
+      <div class="identity">
+        <p>Signed in as <strong><%= @user.name %></strong><span><%= @user.account.name %></span></p>
+        <%= button_to "Use #{@other_user.name}’s demo account", switch_account_path, params: {handle: @other_user.handle},
+          form: {data: {turbo_frame: "orders_workspace"}}, data: {switch_account: true} %>
+      </div>
+    </div>
+
+    <div data-controller="json-render"
+         data-json-render-render-url-value="<%= render_orders_path %>"
+         data-json-render-stream-url-value="<%= generate_orders_path %>">
+      <%= form_with url: generate_orders_path, class: "prompt", data: {turbo: false, action: "submit->json-render#generate"} do |form| %>
+        <%= form.label :prompt, "Ask about your orders" %>
+        <%= form.text_area :prompt, value: "Show my order counts by status this month, and list my five newest orders.",
+          rows: 3, maxlength: 1000, required: true, id: "prompt" %>
+        <div class="prompt-actions">
+          <%= form.submit "Generate dashboard" %>
+          <p><%= @provider_mode == "replay" ? "Replays a recorded layout using this account’s orders." : "Generates a layout with the configured provider." %></p>
+        </div>
+      <% end %>
+
+      <p class="stream-status" role="status" data-json-render-target="status"></p>
+      <div data-json-render-target="output"></div>
+    </div>
+  </div>
+<% end %>

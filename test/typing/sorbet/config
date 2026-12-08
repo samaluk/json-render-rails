@@ -1,0 +1,3 @@
+--dir=app
+--dir=sorbet/rbi
+--file=check.rb

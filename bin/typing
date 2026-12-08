@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+root="$(cd "$(dirname "$0")/.." && pwd)"
+export BUNDLE_GEMFILE="${BUNDLE_GEMFILE:-$root/Gemfile}"
+fixture="$(mktemp -d)"
+trap 'rm -rf "$fixture"' EXIT
+
+cp -R "$root/test/typing/." "$fixture"
+cd "$fixture"
+bundle exec ruby runtime.rb
+bundle exec tapioca gem --all --workers 2 --no-doc --no-loc --no-auto-strictness
+bundle exec tapioca dsl OrderListComponent --only JsonRenderRailsSlots --workers 1
+bundle exec tapioca dsl OrderListComponent --only JsonRenderRailsSlots --workers 1 --verify
+bundle exec srb tc
+cp invalid.rb app/invalid.rb
+if bundle exec srb tc --no-error-sections > type-errors.log 2>&1; then
+  echo "Sorbet accepted the intentionally invalid fixture" >&2
+  exit 1
+fi
+
+if ! grep -qx "Errors: 3" type-errors.log; then
+  cat type-errors.log >&2
+  exit 1
+fi
+
+for line in 4 5 6; do
+  if ! grep -q "app/invalid.rb:$line: Expected" type-errors.log; then
+    cat type-errors.log >&2
+    exit 1
+  fi
+done
+
+cat type-errors.log
+echo "Sorbet rejected the incorrect DTO, slot keyword, and record types."

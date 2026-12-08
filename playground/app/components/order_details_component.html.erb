@@ -1,0 +1,10 @@
+<dl class="order-details" data-order-details>
+  <div>
+    <dt>Placed</dt>
+    <dd><%= @order.created_at.to_date.to_fs(:long) %></dd>
+  </div>
+  <div>
+    <dt>Total</dt>
+    <dd><%= number_to_currency(@order.total_cents / 100.0) %></dd>
+  </div>
+</dl>

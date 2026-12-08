@@ -1,0 +1,53 @@
+:root {
+  color-scheme: light dark;
+  font-family: "Instrument Sans", system-ui, sans-serif;
+  line-height: 1.6;
+  background: light-dark(#fbfbfd, #141520);
+  color: light-dark(#242333, #eeeefa);
+  --muted: light-dark(#545165, #bdbacd);
+  --surface: light-dark(#f0eff7, #222333);
+  --border: light-dark(#dddae8, #39394d);
+  --link: light-dark(#5c34ae, #cbb5ff);
+}
+
+body { margin: 0; }
+
+header, footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: .7rem 1.5rem;
+  padding: 1rem max(1.2rem, calc((100vw - 67rem) / 2));
+  border-block-end: 1px solid var(--border);
+}
+
+header > a { font-weight: 750; }
+header nav { display: flex; flex-wrap: wrap; gap: .3rem 1rem; }
+header a { text-decoration: none; }
+header a:hover, header a[aria-current="page"] { text-decoration: underline; }
+
+main {
+  box-sizing: border-box;
+  max-width: 51rem;
+  padding: clamp(1.2rem, 5vw, 3.2rem);
+  margin-inline: auto;
+  min-height: 65dvh;
+}
+
+h1, h2, h3 { line-height: 1.15; }
+h1 { font-size: clamp(2rem, 5vw, 3.15rem); letter-spacing: -.035em; margin-block: .2em .6em; }
+h2 { margin-block-start: 2em; font-size: clamp(1.35rem, 4vw, 1.75rem); }
+h3 { margin-block-start: 1.8em; }
+ul, ol { padding-inline-start: 1.5em; }
+li + li { margin-block-start: .35em; }
+a { color: var(--link); overflow-wrap: anywhere; }
+blockquote { border-inline-start: .2rem solid var(--border); padding-inline: 1rem; margin-inline: 0; color: var(--muted); }
+code, pre { font-family: "IBM Plex Mono", ui-monospace, monospace; font-size: .93em; }
+code { padding: .13em .3em; background: var(--surface); border-radius: .2rem; overflow-wrap: anywhere; }
+pre { padding: 1rem; border: 1px solid var(--border); border-radius: .55rem; overflow-x: auto; background: var(--surface); }
+pre code { padding: 0; }
+table { border-collapse: collapse; width: 100%; display: block; overflow-x: auto; }
+th, td { border: 1px solid var(--border); text-align: start; padding: .45rem .65rem; }
+thead { background: var(--surface); }
+footer { border-block: 1px solid var(--border) 0; font-size: .9rem; }
+:focus-visible { outline: .15rem solid var(--link); outline-offset: .25rem; }

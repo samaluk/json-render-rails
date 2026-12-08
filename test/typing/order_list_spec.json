@@ -1,0 +1,14 @@
+{
+  "root": "orders",
+  "elements": {
+    "orders": {
+      "type": "OrderList",
+      "props": { "summary": { "title": "Open orders", "count": 2 } },
+      "slots": { "items": ["one"] }
+    },
+    "one": {
+      "type": "OrderList.items",
+      "props": { "label": "Order 1", "quantity": 2 }
+    }
+  }
+}

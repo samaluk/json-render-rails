@@ -1,0 +1,7 @@
+<article class="order" data-order-number="<%= @order.number %>">
+  <div class="order-heading">
+    <h3><%= @order.number %></h3>
+    <p class="status"><%= @order.status.humanize %></p>
+  </div>
+  <%= content %>
+</article>

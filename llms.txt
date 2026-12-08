@@ -1,0 +1,18 @@
+# json-render-rails
+
+> Rails and ViewComponent render the HTML for flat json-render specs. Stimulus uses json-render core for streaming and browser-local state. The application supplies authorization and persistence.
+
+## Start here
+
+- [Getting started](docs/getting-started.md): Install a matched gem and JS package, register a component, and render a spec.
+- [Agent skill](.agents/skills/json-render-rails/SKILL.md): Integrate in an existing Rails app.
+- [Playground](docs/playground.md): Run the replay or configure a live provider, and reuse the Rails examples.
+
+## Reference
+
+- [Architecture](docs/architecture.md): Follow the spec, HTML, state, and authorization boundaries.
+- [Permissions](docs/permissions.md): Configure a read-only resource, validate a structured query, and resolve an authorized record reference.
+- [Sorbet and Tapioca](docs/typing.md): Use typed constructors, slots, and DTOs.
+- [Compatibility](docs/compatibility.md): Check measured behavior and current gaps at upstream v0.23.2.
+- [Verification](docs/verification.md): Reproduce tests and check package installation.
+- [Upstream json-render v0.23.2](https://github.com/vercel-labs/json-render/tree/c926907855d95dde328264350ac5464b60be201d): Consult the pinned implementation.

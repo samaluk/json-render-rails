@@ -1,0 +1,5 @@
+<section>
+  <h2><%= @summary.title %> (<%= @summary.count %>)</h2>
+  <%= heading if heading? %>
+  <ul><% items.each do |item| %><%= item %><% end %></ul>
+</section>

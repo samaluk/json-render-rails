@@ -1,0 +1,13 @@
+.bundle/
+.build/
+node_modules/
+pkg/
+packages/*/dist/
+app/assets/javascripts/json_render_rails.js
+playground/log/
+playground/tmp/
+playground/storage/
+site/dist/
+*.gem
+test/*/log/
+test/*/tmp/

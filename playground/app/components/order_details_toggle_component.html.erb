@@ -1,0 +1,5 @@
+<label class="details-toggle" for="order-details-toggle">
+  <%= tag.input id: "order-details-toggle", type: "checkbox", checked: @checked,
+    data: {"json-render-bind" => "checked"} %>
+  <span><%= @label %></span>
+</label>

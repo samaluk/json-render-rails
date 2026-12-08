@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+npm run build
+mkdir -p pkg app/assets/javascripts
+cp packages/stimulus/dist/json-render-rails.js app/assets/javascripts/json_render_rails.js
+npm pack --workspace @json-render-rails/stimulus --pack-destination "$PWD/pkg"
+version=$(ruby -r ./lib/json_render_rails/version -e 'print JsonRenderRails::VERSION')
+gem build json-render-rails.gemspec --output "pkg/json-render-rails-${version}.gem"

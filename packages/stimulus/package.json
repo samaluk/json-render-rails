@@ -1,0 +1,35 @@
+{
+  "name": "@json-render-rails/stimulus",
+  "version": "0.1.0",
+  "description": "Stimulus adapter for Rails-rendered json-render specs",
+  "license": "Apache-2.0",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.js",
+    "./catalog": "./src/catalog.js",
+    "./bundle": "./dist/json-render-rails.js"
+  },
+  "files": [
+    "src",
+    "dist",
+    "LICENSE",
+    "NOTICE",
+    "README.md",
+    "SKILL.md",
+    "licenses",
+    "docs",
+    "llms.txt",
+    ".agents/skills/json-render-rails",
+    "playground/app",
+    "test/typing",
+    "test/conformance"
+  ],
+  "dependencies": {
+    "@json-render/core": "0.23.2",
+    "morphdom": "2.7.8",
+    "zod": "4.6.7"
+  },
+  "peerDependencies": {
+    "@hotwired/stimulus": "3.2.2"
+  }
+}

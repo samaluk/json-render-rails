@@ -1,0 +1,27 @@
+{
+  "name": "json-render-rails-workspace",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": "^22.22.2 || ^24.15.0 || >=26.0.0"
+  },
+  "workspaces": [
+    "packages/stimulus"
+  ],
+  "scripts": {
+    "build": "node packages/stimulus/build.mjs",
+    "build:site": "node site/build.mjs",
+    "test": "node --test test/js/*.test.mjs test/conformance/*.test.mjs",
+    "test:browser": "playwright test --config test/browser/playwright.config.mjs"
+  },
+  "devDependencies": {
+    "@hotwired/turbo-rails": "8.0.23",
+    "@json-render/react": "0.23.2",
+    "@playwright/test": "1.63.0",
+    "esbuild": "0.28.2",
+    "jsdom": "31.0.1",
+    "marked": "18.4.1",
+    "react": "19.2.7",
+    "react-dom": "19.2.7"
+  }
+}

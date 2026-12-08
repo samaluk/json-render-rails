@@ -1,0 +1,59 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+require "bundler"
+require "fileutils"
+require "rubygems/package"
+require "tmpdir"
+
+ROOT = File.expand_path("..", __dir__)
+$stdout.sync = true
+
+def run!(*command, directory:, env: {})
+  puts "$ #{command.join(' ')}"
+  abort "Command failed: #{command.first}" unless system(env, *command, chdir: directory)
+end
+
+def install_bundle(directory, env)
+  return if system(env, "bundle", "install", "--local", chdir: directory)
+
+  run!("bundle", "install", directory:, env:)
+end
+
+Bundler.with_unbundled_env do
+  gem_archive, npm_archive = case ARGV.length
+  when 0
+    require_relative "../lib/json_render_rails/version"
+    run!("./bin/build", directory: ROOT)
+    [
+      File.join(ROOT, "pkg/json-render-rails-#{JsonRenderRails::VERSION}.gem"),
+      File.join(ROOT, "pkg/json-render-rails-stimulus-#{JsonRenderRails::VERSION}.tgz")
+    ]
+  when 2
+    ARGV.map { |path| File.expand_path(path) }
+  else
+    abort "Usage: bin/verify-consumer [package.gem package.tgz]"
+  end
+
+  [gem_archive, npm_archive].each { |path| abort "Archive missing: #{path}" unless File.file?(path) }
+  spec = Gem::Package.new(gem_archive).spec
+
+  Dir.mktmpdir("json-render-rails-consumer") do |directory|
+    FileUtils.cp_r(Dir.glob(File.join(ROOT, "test/consumer/*")), directory)
+
+    gem_directory = File.join(directory, "installed-gems")
+    env = {
+      "BUNDLE_GEMFILE" => File.join(directory, "Gemfile"),
+      "GEM_PATH" => ([gem_directory] + Gem.path).join(File::PATH_SEPARATOR),
+      "JSON_RENDER_RAILS_GEM_DIRECTORY" => gem_directory,
+      "JSON_RENDER_RAILS_VERSION" => spec.version.to_s
+    }
+
+    run!("gem", "install", gem_archive, "--local", "--no-document", "--ignore-dependencies",
+      "--install-dir", gem_directory, directory: directory)
+    install_bundle(directory, env)
+    run!("bundle", "exec", "ruby", "verify_rails.rb", directory: directory, env: env)
+    run!("npm", "install", "--no-audit", "--no-fund", npm_archive, directory: directory)
+    run!("node", "verify_stimulus.mjs", directory: directory, env: env)
+  end
+end
