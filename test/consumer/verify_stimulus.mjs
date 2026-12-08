@@ -41,9 +41,7 @@ for (const document of documents) {
 }
 
 const gemsDirectory = join(process.env.JSON_RENDER_RAILS_GEM_DIRECTORY, "gems");
-const installedGems = readdirSync(gemsDirectory);
-assert.equal(installedGems.length, 1);
-const gemBundle = join(gemsDirectory, installedGems[0], "app/assets/javascripts/json_render_rails.js");
+const gemBundle = join(gemsDirectory, `json-render-rails-${metadata.version}`, "app/assets/javascripts/json_render_rails.js");
 assert.deepEqual(readFileSync(gemBundle), readFileSync(join(packageDirectory, "dist/json-render-rails.js")));
 
 console.log("Installed npm package exports the Stimulus controller and ships the same browser bundle as the gem.");

@@ -44,13 +44,16 @@ Bundler.with_unbundled_env do
     gem_directory = File.join(directory, "installed-gems")
     env = {
       "BUNDLE_GEMFILE" => File.join(directory, "Gemfile"),
+      "GEM_HOME" => gem_directory,
       "GEM_PATH" => ([gem_directory] + Gem.path).join(File::PATH_SEPARATOR),
       "JSON_RENDER_RAILS_GEM_DIRECTORY" => gem_directory,
       "JSON_RENDER_RAILS_VERSION" => spec.version.to_s
     }
 
-    run!("gem", "install", gem_archive, "--local", "--no-document", "--ignore-dependencies",
-      "--install-dir", gem_directory, directory: directory)
+    install = ["gem", "install", gem_archive, "--no-document"]
+    unless system(env, *install, "--local", chdir: directory)
+      run!(*install, directory:, env:)
+    end
     install_bundle(directory, env)
     run!("bundle", "exec", "ruby", "verify_rails.rb", directory: directory, env: env)
     run!("npm", "install", "--no-audit", "--no-fund", npm_archive, directory: directory)

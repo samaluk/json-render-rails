@@ -34,12 +34,14 @@ The steps below can also run individually.
 | `bin/conformance` | Differential behavior against the pinned React renderer |
 | `bin/typing` | A typed Rails app that generates gem and slot RBIs, runs Sorbet, and exercises DTOs and authorized records |
 | `bin/test-browser` | A seeded Rails app in Chromium with incremental HTML, native controls and Turbo navigation |
-| `npm run build:site` | HTML, Markdown and agent discovery pages in `.build/site/` |
+| `npm run build:site` | Builds HTML, Markdown and the interactive example in `.build/site/` |
+| `npm run test:site` | Checks links and fragments and exercises the example, navigation and code copying in desktop and mobile Chromium |
 | `bin/build` | A Ruby gem and matching npm archive in `pkg/` |
 | `bin/verify-consumer` | Builds both archives and installs them into a new temporary consumer outside the repository |
 
 The independent consumer uses a separate Gemfile and JavaScript project,
-installs the local archives, requests a real Rails route, and checks the
+installs the local archives and their dependencies in a temporary gem home,
+requests a real Rails route, and checks the
 escaped ViewComponent response and its element key. It imports the npm
 package against the consumer's Stimulus installation and checks the
 browser bundle against the copy shipped in the gem. Propshaft 1.3.2 and
@@ -51,6 +53,28 @@ a specific pair of archives, pass their paths to `bin/verify-consumer`.
 The [compatibility tracker](compatibility.md) describes the upstream features
 covered and the differences that matter to applications. The [playground
 guide](playground.md) explains how to repeat the live provider path.
+
+## Build the documentation site
+
+The static site build uses Ruby to render both sample accounts and Node.js to
+compile the example and guides. After `bundle install` and `npm ci`, build
+the site and preview it with Python’s static HTTP server.
+
+```sh
+npm run build:site
+python3 -m http.server 5302 --bind 127.0.0.1 --directory .build/site
+```
+
+Open `http://127.0.0.1:5302`. The exported site includes the HTML pages,
+raw Markdown, source examples, third-party notices and `llms.txt`. The
+demo works on a static host without a Rails server or provider key.
+
+For deployment, choose **GitHub Actions** in the repository’s Pages
+settings. The workflow uses the repository and Pages URLs supplied by
+GitHub. For another static host, set `SITE_BASE_URL` to the site root
+(including its project subpath) and `SITE_REPOSITORY_URL` to the public
+source repository before building. Set `SITE_PLAYGROUND_URL` to display
+a link to a separately hosted Rails playground on the examples page.
 
 ## Verification results for 0.1.0
 
@@ -64,7 +88,7 @@ and npm 11.21.3 on x86-64 Linux.
 | Browser | All six Chromium tests passed. Rails returned intermediate HTML while the stream was open. The same focused checkbox survived a later update, and toggling it after generation issued zero requests. Switching the Turbo Frame changed both the counts and the five recent orders. |
 | Sorbet and Tapioca | Generated gem and slot RBIs, verified regeneration, and passed the valid examples. Sorbet rejected all three deliberately invalid DTO, slot and record calls. |
 | Packages | Both 0.1.0 archives installed in a separate Rails app. Verified an HTTP response, Importmap/Propshaft resolution, the npm exports and byte-identical JS bundles. |
-| Documentation | Built ten HTML pages, raw Markdown, the examples index and agent instructions. |
+| Documentation | Built 11 HTML pages, raw Markdown, a two-account interactive example and the agent index. Three site tests passed under a GitHub Pages project subpath, including desktop and mobile Chromium interactions. |
 
 The live check sent the example prompt to Claude Haiku 4.5 through a
 configured OpenAI-compatible endpoint using synthetic North Studio orders.

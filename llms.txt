@@ -1,18 +1,23 @@
 # json-render-rails
 
-> Rails and ViewComponent render the HTML for flat json-render specs. Stimulus uses json-render core for streaming and browser-local state. The application supplies authorization and persistence.
+> An adapter for rendering flat json-render specs with Rails ViewComponent. Rails renders and authorizes the UI. Stimulus uses json-render Core for SpecStream and browser-local state.
 
 ## Start here
 
-- [Getting started](docs/getting-started.md): Install a matched gem and JS package, register a component, and render a spec.
-- [Agent skill](.agents/skills/json-render-rails/SKILL.md): Integrate in an existing Rails app.
-- [Playground](docs/playground.md): Run the replay or configure a live provider, and reuse the Rails examples.
+- [Quickstart](docs/getting-started.md): Build from source, register a ViewComponent, and render a complete spec.
+- [Agent skill](.agents/skills/json-render-rails/SKILL.md): Integrate the adapter into an existing Rails app.
+- [Examples](docs/examples.md): Inspect an order report and the components that render it.
+- [Playground](docs/playground.md): Run the credential-free order report or configure a live provider.
+
+## Guides
+
+- [Streaming](docs/streaming.md): Connect a generator to a Rails render endpoint with Stimulus and Turbo.
+- [Resource permissions](docs/permissions.md): Expose read-only queries and authorize resource references.
+- [Typing](docs/typing.md): Work with typed props, slots, and DTOs.
+- [Architecture](docs/architecture.md): Understand the spec, HTML, state, and authorization boundaries.
 
 ## Reference
 
-- [Architecture](docs/architecture.md): Follow the spec, HTML, state, and authorization boundaries.
-- [Permissions](docs/permissions.md): Configure a read-only resource, validate a structured query, and resolve an authorized record reference.
-- [Sorbet and Tapioca](docs/typing.md): Use typed constructors, slots, and DTOs.
-- [Compatibility](docs/compatibility.md): Check measured behavior and current gaps at upstream v0.23.2.
-- [Verification](docs/verification.md): Reproduce tests and check package installation.
+- [Compatibility](docs/compatibility.md): See verified behavior and limits for upstream v0.23.2.
+- [Verification](docs/verification.md): Reproduce tests and confirm package installation.
 - [Upstream json-render v0.23.2](https://github.com/vercel-labs/json-render/tree/c926907855d95dde328264350ac5464b60be201d): Consult the pinned implementation.

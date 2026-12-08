@@ -12,6 +12,7 @@
     "build": "node packages/stimulus/build.mjs",
     "build:site": "node site/build.mjs",
     "test": "node --test test/js/*.test.mjs test/conformance/*.test.mjs",
+    "test:site": "node --test test/site/*.test.mjs",
     "test:browser": "playwright test --config test/browser/playwright.config.mjs"
   },
   "devDependencies": {

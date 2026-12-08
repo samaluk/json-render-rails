@@ -1,4 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <rect width="64" height="64" rx="14" fill="#7c3aed"/>
-  <text x="32" y="32" dy="0.35em" text-anchor="middle" font-family="ui-sans-serif, system-ui, -apple-system, sans-serif" font-size="26" font-weight="600" fill="#ffffff">JR</text>
+  <rect width="64" height="64" rx="12" fill="#252320"/>
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="4">
+    <path d="M22 13c-7 0-6 7-6 12 0 4-2 7-6 7 4 0 6 3 6 7 0 5-1 12 6 12m20-38c7 0 6 7 6 12 0 4 2 7 6 7-4 0-6 3-6 7 0 5 1 12-6 12" stroke="#faf9f7"/>
+    <path d="m27 44 10-24" stroke="#ef8f85"/>
+  </g>
 </svg>

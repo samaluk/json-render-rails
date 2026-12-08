@@ -6,4 +6,5 @@ npm test
 bin/typing
 bin/test-browser
 npm run build:site
+npm run test:site
 bin/verify-consumer
