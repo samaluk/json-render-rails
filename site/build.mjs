@@ -3,7 +3,8 @@ import { dirname, join, posix, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 import { Marked } from "marked"
 import { buildDemo } from "./demo/index.mjs"
-import { escapeHtml, renderPage } from "./theme.mjs"
+import { esc as escapeHtml } from "./html.mjs"
+import { renderPage } from "./theme.mjs"
 
 const root = fileURLToPath(new URL("../", import.meta.url))
 const output = resolve(root, process.env.SITE_OUT_DIR ?? ".build/site")
@@ -85,7 +86,7 @@ function render(source, raw, target) {
   }
   const current = items.findIndex(({ href }) => href === target)
   return renderPage({
-    title, target, relative, groups, toc, article, source, demo: demo.html,
+    title, target, relative, groups, toc, article, source, demo: demo.html, frames: demo.frames,
     previous: current > 0 ? items[current - 1] : undefined, next: items[current + 1],
     repository, canonical: baseUrl && new URL(target === "index.html" ? "" : target, baseUrl).href,
   })
@@ -104,6 +105,10 @@ for (const file of linkedFiles) {
 }
 await save("llms.txt", await reader("llms.txt"))
 await save("assets/icon.svg", await reader("assets/icon.svg"))
-for (const name of ["docs.css", "client.js"]) await save("assets/" + name, await reader("site/" + name))
+for (const name of ["docs.css", "client.js", "explorer.js"]) await save("assets/" + name, await reader("site/" + name))
+await mkdir(join(output, "assets/fonts"), { recursive: true })
+for (const name of await readdir(join(root, "site/fonts"))) {
+  await copyFile(join(root, "site/fonts", name), join(output, "assets/fonts", name))
+}
 for (const [file, content] of Object.entries(demo.assets)) await save(file, content)
 console.log(`Built ${pages.size} documentation pages in ${output}`)

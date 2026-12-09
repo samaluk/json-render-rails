@@ -26,10 +26,10 @@ samples = User.includes(:account).order(:id).map do |user|
   ability = Ability.new(user)
   context = {user_id: user.id, account_id: user.account_id}
   if specs
-    spec = specs.fetch(user.account.name)
     renderer = JsonRenderRails::Renderer.new(view_context: ActionController::Base.new.view_context,
       catalog: order_catalog, resources: order_resources, ability:, context:)
-    {account: user.account.name, html: renderer.render(spec).to_s}
+    snapshots = specs.fetch(user.account.name).map { |spec| renderer.render(spec).to_s }
+    {account: user.account.name, snapshots:}
   else
     agent = OrderAgent.new(resources: order_resources, ability:, catalog: order_catalog, context:,
       provider: OrderAgent::Replay.new(delay: 0), today:)
