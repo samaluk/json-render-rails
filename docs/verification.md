@@ -34,8 +34,8 @@ The steps below can also run individually.
 | `bin/conformance` | Differential behavior against the pinned React renderer |
 | `bin/typing` | A typed Rails app that generates gem and slot RBIs, runs Sorbet, and exercises DTOs and authorized records |
 | `bin/test-browser` | A seeded Rails app in Chromium with incremental HTML, native controls and Turbo navigation |
-| `npm run build:site` | Builds HTML, Markdown and the interactive example in `.build/site/` |
-| `npm run test:site` | Checks links and fragments and exercises the example, navigation and code copying in desktop and mobile Chromium |
+| `npm run build:site` | Builds the six-checkpoint Stream Atlas, two-account report, HTML guides and Markdown in `.build/site/` |
+| `npm run test:site` | Checks links and fragments, then exercises checkpoint replay, component inspection, the interactive report, navigation and code copying in desktop and mobile Chromium |
 | `bin/build` | A Ruby gem and matching npm archive in `pkg/` |
 | `bin/verify-consumer` | Builds both archives and installs them into a new temporary consumer outside the repository |
 

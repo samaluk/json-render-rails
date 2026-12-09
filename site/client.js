@@ -1,14 +1,4 @@
 (() => {
-  const mobile = window.matchMedia("(max-width: 760px)")
-  const docsMenu = document.querySelector("[data-docs-menu]")
-  if (docsMenu) {
-    function syncMenu() {
-      docsMenu.open = !mobile.matches
-    }
-    syncMenu()
-    mobile.addEventListener("change", syncMenu)
-  }
-
   function fallbackCopy(value) {
     const selection = document.activeElement
     const textarea = document.createElement("textarea")
@@ -46,7 +36,8 @@
     code.replaceChildren(pieces)
   }
 
-  for (const code of document.querySelectorAll(".prose pre > code, .flow-step pre > code")) {
+  for (const code of document.querySelectorAll(".prose pre > code")) {
+    if (code.closest(".site-demo")) continue
     const pre = code.parentElement
     const source = code.textContent
     const language = Array.from(code.classList).find((name) => name.startsWith("language-"))?.slice(9)

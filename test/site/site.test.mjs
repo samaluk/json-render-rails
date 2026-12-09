@@ -19,6 +19,7 @@ const mimeTypes = {
   ".json": "application/json; charset=utf-8",
   ".md": "text/plain; charset=utf-8",
   ".svg": "image/svg+xml",
+  ".woff2": "font/woff2",
 };
 
 function sitePath(url) {
@@ -52,7 +53,15 @@ test("published HTML, Markdown and agent links resolve under a Pages project pat
     const pageURL = new URL(filename, publicURL);
     const { window } = new JSDOM(await artifact(filename), { url: pageURL.href });
     try {
-      const ids = [...window.document.querySelectorAll("[id]")].map(({ id }) => id);
+      const document = window.document;
+      assert.doesNotMatch(document.querySelector('meta[name="robots"]')?.content ?? "", /\b(noindex|none)\b/i);
+      if (process.env.SITE_BASE_URL) {
+        const base = new URL(process.env.SITE_BASE_URL);
+        if (!base.pathname.endsWith("/")) base.pathname += "/";
+        const canonical = new URL(filename === "index.html" ? "" : filename, base).href;
+        assert.equal(document.querySelector('link[rel="canonical"]')?.href, canonical, filename);
+      }
+      const ids = [...document.querySelectorAll("[id]")].map(({ id }) => id);
       assert.equal(new Set(ids).size, ids.length, `Duplicate IDs in ${filename}`);
       pageIds.set(sitePath(pageURL), new Set(ids));
       for (const element of window.document.querySelectorAll("a[href], link[href], script[src], img[src]")) {
@@ -141,7 +150,7 @@ function visit(page, origin, path = "") {
   return page.goto(origin + prefix + path);
 }
 
-test("desktop can explore the generated dashboard and navigate to the guides", async () => {
+test("desktop explores the streamed component map and follows its guide links", async () => {
   await withSite(async (browser, origin) => {
     const page = await browser.newPage({
       viewport: { width: 1440, height: 900 },
@@ -149,31 +158,69 @@ test("desktop can explore the generated dashboard and navigate to the guides", a
     });
     const failures = trackFailures(page, origin);
     await visit(page, origin);
-    await expect(page.getByRole("main").getByRole("heading", { level: 1 })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Stream Atlas" })).toBeVisible();
 
-    const preview = page.getByRole("tab", { name: "Preview", exact: true });
-    const spec = page.getByRole("tab", { name: "Spec", exact: true });
-    await expect(preview).toHaveAttribute("aria-selected", "true");
-    await preview.press("ArrowRight");
-    await expect(spec).toHaveAttribute("aria-selected", "true");
-    await expect(spec).toBeFocused();
-    await expect(page.getByRole("tabpanel", { name: "Spec" })).toContainText('"elements"');
-    await preview.click();
-    await expect(page.getByRole("tabpanel", { name: "Preview" })).toBeVisible();
+    const slider = page.getByRole("slider", { name: "Stream checkpoint" });
+    const node = (key) => page.locator(`[data-atlas-node="${key}"]`);
+    const relation = page.locator("[data-stream-relation]");
+    const element = page.locator("[data-stream-element]");
+    await expect(slider).toHaveAttribute("aria-valuetext", "Three orders");
+    await node("metric-0").press("Enter");
+    await expect(relation).toHaveText(/dashboard.*slots\.metrics\[0\]/);
+    assert.equal(JSON.parse(await element.textContent()).type, "OrderMetric");
 
-    await page.getByRole("main").getByRole("link", { name: /^(get|getting) started\b/i }).first().click();
-    await expect(page).toHaveURL(/\/json-render-rails\/docs\/getting-started\.html$/);
-    await expect(page.getByRole("main").getByRole("heading", { level: 1 })).toBeVisible();
+    await slider.press("End");
+    await expect(slider).toHaveAttribute("aria-valuetext", "Complete report");
+    await expect(node("metric-0")).toHaveAttribute("aria-pressed", "true");
+    await node("order-4").click();
+    await expect(relation).toHaveText(/dashboard.*children\[4\]/);
+    assert.equal(JSON.parse(await element.textContent()).type, "OrderCard");
+    await page.getByRole("radio", { name: "Patch", exact: true }).press("Space");
+    const patch = page.locator("[data-stream-patch]");
+    await expect(patch).toBeVisible();
+    assert.deepEqual(JSON.parse(await patch.textContent()), {
+      op: "add", path: "/elements/order-4/children/-", value: "details-4",
+    });
+
+    await page.getByRole("radio", { name: "Rails preview" }).press("Space");
+    const orders = page.locator("[data-stream-preview] [data-order-number]");
+    await expect(orders.first()).toContainText("NORTH-");
+    await expect(orders).toHaveCount(5);
+    await slider.press("Home");
+    await expect(slider).toHaveAttribute("aria-valuetext", "Dashboard root");
+    await expect(orders).toHaveCount(0);
+    await expect(node("order-4")).toBeHidden();
+    await expect(node("dashboard")).toHaveAttribute("aria-pressed", "true");
+
+    await page.clock.install();
+    const play = page.getByRole("button", { name: /Replay stream/ });
+    await play.click();
+    await page.clock.runFor(1200);
+    await expect(slider).toHaveAttribute("aria-valuetext", "First metric");
+    await page.getByRole("button", { name: /Pause replay/ }).click();
+    await expect(play).toBeVisible();
+    await page.getByRole("radio", { name: "Element", exact: true }).press("Space");
+    await expect(relation).toHaveText("root");
+    assert.deepEqual(JSON.parse(await element.textContent()).children, []);
+
+    await page.getByRole("link", { name: /Render your first spec/ }).click();
+    await expect(page).toHaveURL(origin + prefix + "docs/getting-started.html");
+    await expect(page.getByRole("heading", { level: 1, name: "Quickstart" })).toBeVisible();
     const docsNavigation = page.getByRole("navigation", { name: "Documentation", exact: true });
-    await expect(docsNavigation.locator('a[aria-current="page"]')).toHaveText(/Getting started/i);
+    await expect(docsNavigation.locator('a[aria-current="page"]')).toHaveText("Getting started");
+    await page.getByText("On this page", { exact: true }).click();
     const toc = page.getByRole("navigation", { name: "On this page", exact: true });
-    await expect(toc.getByRole("link").first()).toBeVisible();
+    await expect(toc.getByRole("link", { name: "Install from source" })).toBeVisible();
     const copy = page.getByRole("button", { name: "Copy code", exact: true }).first();
     await copy.click();
     await expect(copy).toHaveText("Copied");
-    assert.ok((await page.evaluate(() => navigator.clipboard.readText())).trim());
-    const markdownLink = page.getByRole("link", { name: "Markdown", exact: true }).last();
-    await expect(markdownLink).toHaveAttribute("href", /getting-started\.md$/);
+    assert.match(await page.evaluate(() => navigator.clipboard.readText()), /git clone/);
+    await expect(page.getByRole("link", { name: /View Markdown/ })).toHaveAttribute("href", /getting-started\.md$/);
+
+    await page.getByRole("link", { name: /Inspect the details toggle/ }).click();
+    await expect(page).toHaveURL(/\/json-render-rails\/(?:index\.html)?\?node=details-toggle#component-map$/);
+    await expect(node("details-toggle")).toHaveAttribute("aria-pressed", "true");
+    await expect(relation).toHaveText(/dashboard.*slots\.controls\[0\]/);
     assert.deepEqual(failures, []);
   });
 });
@@ -182,9 +229,21 @@ test("mobile keeps examples and documentation usable at narrow viewports", async
   await withSite(async (browser, origin) => {
     const page = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
     const failures = trackFailures(page, origin);
-    await visit(page, origin, "examples.html");
+    await visit(page, origin, "index.html?node=order-4#component-map");
+    await expect(page.locator('[data-atlas-node="order-4"]')).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByRole("slider", { name: "Stream checkpoint" })).toHaveAttribute("aria-valuetext", "Complete report");
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true);
+    await page.getByRole("navigation", { name: "Related guides" }).getByRole("link", { name: /Try the interactive report/ }).click();
+    await expect(page).toHaveURL(origin + prefix + "examples.html");
     await expect(page.getByRole("main").getByRole("heading", { level: 1, name: "Examples" })).toBeVisible();
-    await expect(page.getByRole("tab", { name: "Preview", exact: true })).toBeVisible();
+    const preview = page.getByRole("tab", { name: "Preview", exact: true });
+    const spec = page.getByRole("tab", { name: "Spec", exact: true });
+    await expect(preview).toHaveAttribute("aria-selected", "true");
+    await preview.press("ArrowRight");
+    await expect(spec).toHaveAttribute("aria-selected", "true");
+    await expect(spec).toBeFocused();
+    await expect(page.getByRole("tabpanel", { name: "Spec" })).toContainText('"elements"');
+    await preview.click();
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true);
 
     const runtimeRequests = [];

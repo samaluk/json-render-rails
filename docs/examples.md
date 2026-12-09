@@ -4,7 +4,9 @@
 
 “Show my order counts by status this month, and list my five newest orders.”
 
-The preview on the documentation site uses real ViewComponent HTML. The site build runs the playground against two synthetic accounts, executes the authorized queries for each, and replays the SpecStream patches. Switch accounts to compare results, open **Spec** to see the exact flat spec, or check **Show order details** to change browser-local state.
+Stream Atlas, the documentation homepage, follows North Studio's report through six checkpoints. Select a component to see its JSON and its place in the tree. **Patch** shows the operation that reached that checkpoint. **Rails preview** shows the HTML rendered from the spec at that point.
+
+In the interactive report, switch between North Studio and South Studio to compare their orders. Open **Spec** to see the flat spec, or check **Show order details** to change browser-local state. The site build runs the playground's authorized queries for both synthetic accounts and renders each report with its ViewComponents.
 
 In the Rails playground you can run the same report as a stream. Rails renders each growing spec in a Turbo Frame. Use replay for a repeatable result or configure a provider to generate a report from a prompt. [Run the playground](playground.md#stream-an-authorized-order-report).
 
