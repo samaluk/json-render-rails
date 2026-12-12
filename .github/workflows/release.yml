@@ -1,0 +1,191 @@
+name: Release the gem and Stimulus adapter
+
+on:
+  workflow_dispatch:
+    inputs:
+      commit:
+        description: Full SHA of the verified default-branch commit
+        required: true
+        type: string
+      publish:
+        description: Publish to RubyGems and npm after verification
+        default: false
+        type: boolean
+
+permissions: {}
+
+defaults:
+  run:
+    shell: bash
+
+concurrency:
+  group: public-package-release
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    if: github.repository == 'samaluk/json-render-rails' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      version: ${{ steps.package.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: recursive
+      - name: Check the release source
+        env:
+          EXPECTED_COMMIT: ${{ inputs.commit }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test "$EXPECTED_COMMIT" = "$GITHUB_SHA"
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/pulls" |
+            jq -e --arg ref "$GITHUB_REF_NAME" --arg sha "$GITHUB_SHA" \
+              'any(.[]; .merged_at and .base.ref == $ref and .merge_commit_sha == $sha)' > /dev/null
+          echo "SOURCE_DATE_EPOCH=$(git show -s --format=%ct HEAD)" >> "$GITHUB_ENV"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '26.14.0'
+          package-manager-cache: false
+      - uses: ruby/setup-ruby@7eaac3fe3108dfb746bef3a3c1a21344d57923c7 # v1.348.0
+        with:
+          bundler-cache: true
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: bin/test
+        env:
+          CLEAN_CONSUMER: '1'
+      - name: Record the version and archive digests
+        id: package
+        run: |
+          version=$(ruby -r ./lib/json_render_rails/version -e 'print JsonRenderRails::VERSION')
+          test -s "docs/releases/$version.md"
+          bin/release-registry
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          sha256sum "pkg/json-render-rails-$version.gem" "pkg/json-render-rails-stimulus-$version.tgz" | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: packages-${{ github.sha }}
+          path: |
+            pkg/json-render-rails-${{ steps.package.outputs.version }}.gem
+            pkg/json-render-rails-stimulus-${{ steps.package.outputs.version }}.tgz
+          if-no-files-found: error
+          overwrite: true
+
+  publish:
+    if: inputs.publish
+    needs: verify
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      VERSION: ${{ needs.verify.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: packages-${{ github.sha }}
+          path: pkg
+      - uses: ruby/setup-ruby@7eaac3fe3108dfb746bef3a3c1a21344d57923c7 # v1.348.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '26.14.0'
+          package-manager-cache: false
+      - name: Check for existing public artifacts
+        id: registry
+        run: |
+          git fetch --no-tags origin "$GITHUB_REF"
+          git merge-base --is-ancestor "$GITHUB_SHA" FETCH_HEAD
+          ref="refs/tags/v$VERSION"
+          refs=$(git ls-remote origin "$ref" "$ref^{}")
+          if [[ -n "$refs" ]]; then
+            tag_commit=$(awk '$2 ~ /\^\{\}$/ { peeled = $1 } { sha = $1 } END { print peeled ? peeled : sha }' <<< "$refs")
+            if [[ "$tag_commit" != "$GITHUB_SHA" ]]; then
+              echo "Release tag $ref already points to $tag_commit" >&2
+              exit 1
+            fi
+          fi
+          bin/release-registry | tee -a "$GITHUB_OUTPUT"
+      - name: Publish the Stimulus adapter to npm
+        if: steps.registry.outputs.npm == 'missing'
+        run: npm publish "./pkg/json-render-rails-stimulus-$VERSION.tgz" --access public --provenance --ignore-scripts --registry https://registry.npmjs.org/
+      - name: Exchange the GitHub identity for RubyGems credentials
+        if: ${{ !cancelled() && steps.registry.outcome == 'success' && steps.registry.outputs.gem == 'missing' }}
+        id: rubygems
+        uses: rubygems/configure-rubygems-credentials@c6ca7f4bac0e29c9bde8eeae0a0a986b27efa05f # v2.2.0
+        with:
+          owner: ${{ vars.RUBYGEMS_OWNER_ID }}
+      - name: Publish the gem to RubyGems
+        if: ${{ !cancelled() && steps.rubygems.outcome == 'success' }}
+        run: gem push "pkg/json-render-rails-$VERSION.gem" --host https://rubygems.org
+
+  confirm:
+    needs: [verify, publish]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    env:
+      VERSION: ${{ needs.verify.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: packages-${{ github.sha }}
+          path: pkg
+      - uses: ruby/setup-ruby@7eaac3fe3108dfb746bef3a3c1a21344d57923c7 # v1.348.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '26.14.0'
+          package-manager-cache: false
+      - name: Download and install both public artifacts
+        env:
+          CLEAN_CONSUMER: '1'
+        run: |
+          bin/release-registry "$RUNNER_TEMP/public-packages"
+          bin/verify-consumer "$RUNNER_TEMP/public-packages/json-render-rails-$VERSION.gem" "$RUNNER_TEMP/public-packages/json-render-rails-stimulus-$VERSION.tgz"
+
+  release:
+    needs: [verify, confirm]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ needs.verify.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Tag the tested commit and publish the release notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git fetch --no-tags origin "$GITHUB_REF"
+          git merge-base --is-ancestor "$GITHUB_SHA" FETCH_HEAD
+          tag="v$VERSION"
+          ref="refs/tags/$tag"
+          refs=$(git ls-remote origin "$ref" "$ref^{}")
+          if [[ -z "$refs" ]]; then
+            gh api "repos/$GITHUB_REPOSITORY/git/refs" -f "ref=$ref" -f "sha=$GITHUB_SHA" --silent
+          else
+            tag_commit=$(awk '$2 ~ /\^\{\}$/ { peeled = $1 } { sha = $1 } END { print peeled ? peeled : sha }' <<< "$refs")
+            if [[ "$tag_commit" != "$GITHUB_SHA" ]]; then
+              echo "Release tag $ref already points to $tag_commit" >&2
+              exit 1
+            fi
+          fi
+          if existing=$(gh release view "$tag" --json isDraft,isPrerelease --jq '.isDraft or .isPrerelease'); then
+            test "$existing" = false
+          else
+            gh release create "$tag" --verify-tag --title "$tag" --notes-file "docs/releases/$VERSION.md"
+          fi

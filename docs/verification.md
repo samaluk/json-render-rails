@@ -49,6 +49,8 @@ importmap-rails 2.2.3 serve the fingerprinted gem bundle and the
 consumer's Stimulus 3.2.2 through Rails' standard import map. The check
 also follows relative documentation links in both packages. To verify
 a specific pair of archives, pass their paths to `bin/verify-consumer`.
+Set `CLEAN_CONSUMER=1` to install the Ruby dependencies into the temporary
+gem home without access to the development gem installation.
 
 The [compatibility tracker](compatibility.md) describes the upstream features
 covered and the differences that matter to applications. The [playground
@@ -76,7 +78,7 @@ GitHub. For another static host, set `SITE_BASE_URL` to the site root
 source repository before building. Set `SITE_PLAYGROUND_URL` to display
 a link to a separately hosted Rails playground on the examples page.
 
-## Verification results for 0.1.0
+## Initial source verification
 
 The December 8, 2026 verification used Ruby 4.0.10, Node.js 26.14.0
 and npm 11.21.3 on x86-64 Linux.
@@ -87,7 +89,7 @@ and npm 11.21.3 on x86-64 Linux.
 | JavaScript and compatibility | 31 Node tests passed. These include the grouped React conformance suite with 20 individual behavior comparisons. |
 | Browser | All six Chromium tests passed. Rails returned intermediate HTML while the stream was open. The same focused checkbox survived a later update, and toggling it after generation issued zero requests. Switching the Turbo Frame changed both the counts and the five recent orders. |
 | Sorbet and Tapioca | Generated gem and slot RBIs, verified regeneration, and passed the valid examples. Sorbet rejected all three deliberately invalid DTO, slot and record calls. |
-| Packages | Both 0.1.0 archives installed in a separate Rails app. Verified an HTTP response, Importmap/Propshaft resolution, the npm exports and byte-identical JS bundles. |
+| Packages | Both source-built archives installed in a separate Rails app. Verified an HTTP response, Importmap/Propshaft resolution, the npm exports and byte-identical JS bundles. |
 | Documentation | Built 11 HTML pages, raw Markdown, a two-account interactive example and the agent index. Three site tests passed under a GitHub Pages project subpath, including desktop and mobile Chromium interactions. |
 
 The live check sent the example prompt to Claude Haiku 4.5 through a
@@ -102,3 +104,61 @@ or private note in the markup.
 Provider output varies. A separate live completion reached the render
 endpoint with an invalid spec and received HTTP 422. The repeatable browser
 suite uses replay and checks the tenant switch independently of model output.
+
+## Publish a release
+
+The gem and npm package share one version with upstream's major and minor.
+Start a new line at the upstream patch. Within the line, use the higher
+of the upstream patch and the last adapter patch plus one. For example,
+if the adapter already shipped `0.24.2` when upstream ships `0.24.1`,
+the next adapter release is `0.24.3`.
+
+For a release-worthy PR, update `lib/json_render_rails/version.rb`,
+`packages/stimulus/package.json` and both lockfiles together. Set
+`JsonRenderRails::UPSTREAM_VERSION` to the exact Core npm version and
+record the Core and React versions and upstream commit in
+`docs/releases/VERSION.md` with upgrade notes. Keep versions on
+documentation-only changes and retry a partial release from its original
+commit with the same version.
+
+Wait for the reviewed PR to merge and verification to succeed on the
+merged default-branch commit. Run **Release the gem and Stimulus adapter**
+with the full commit SHA. Leave `publish` off to test the build and produce
+the archives. Select `publish` to enable the registry steps. The workflow
+checks the version, tests and installs both archives, and uploads them as
+`packages-COMMIT`. It verifies any existing public version against the
+tested bytes before skipping it. After both are public, it downloads them,
+checks and installs them together, and creates `vVERSION` and the GitHub
+release at that commit. [Release workflow](https://github.com/samaluk/json-render-rails/actions/workflows/release.yml).
+
+### Set up the registries for the first release
+
+1. From an existing RubyGems account, create a pending trusted publisher
+   for gem `json-render-rails`, repository owner `samaluk`, repository
+   `json-render-rails`, and workflow `release.yml`. Leave the environment
+   blank. Set the GitHub Actions repository variable `RUBYGEMS_OWNER_ID`
+   to the numerical RubyGems user ID. RubyGems converts the pending entry
+   after the first successful push. [RubyGems trusted publishing](https://guides.rubygems.org/trusted-publishing/#pushing-a-new-gem-with-a-trusted-publisher).
+2. npm requires the package to exist before you can configure a trusted
+   publisher. Use an existing npm account with rights to publish under
+   `@json-render-rails`. From the workflow run for the exact merged commit,
+   download `packages-COMMIT` and check its SHA-256 against the **Record the
+   version and archive digests** step. Publish the tested 0.24.0 archive with
+   an interactive npm session and account 2FA.
+
+   ```sh
+   npm login --auth-type=web --registry=https://registry.npmjs.org/
+   npm publish ./json-render-rails-stimulus-0.24.0.tgz --access public --ignore-scripts --registry=https://registry.npmjs.org/
+   ```
+
+   For subsequent npm versions, add a GitHub Actions trusted publisher for
+   `samaluk/json-render-rails`, workflow `release.yml`, with direct
+   publishing enabled and the environment blank. Set it up within the two
+   days before the first OIDC publish so the configuration stays valid.
+   [npm trusted publishing](https://docs.npmjs.com/trusted-publishers/).
+
+If a step fails, rerun the failed jobs from the same publishing run. The
+workflow uses the original commit and checks both registries again before
+attempting a push. For registry propagation delays, rerun once the
+missing version is publicly visible. Stop if an existing version or tag
+differs from the tested archive or commit.

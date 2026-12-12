@@ -18,8 +18,14 @@ for (const integration of [adapter, bundle]) {
 
 const packageDirectory = fileURLToPath(new URL("node_modules/@json-render-rails/stimulus/", import.meta.url));
 const metadata = JSON.parse(readFileSync(join(packageDirectory, "package.json")));
+const manifest = JSON.parse(readFileSync(process.env.JSON_RENDER_RAILS_MANIFEST));
 assert.equal(metadata.version, process.env.JSON_RENDER_RAILS_VERSION);
-assert.equal(metadata.dependencies["@json-render/core"], "0.24.0");
+for (const field of ["name", "version", "license", "repository", "dependencies", "peerDependencies", "exports"]) {
+  assert.deepEqual(metadata[field], manifest[field]);
+}
+const installedCore = JSON.parse(readFileSync(new URL("node_modules/@json-render/core/package.json", import.meta.url)));
+assert.equal(installedCore.version, manifest.dependencies["@json-render/core"]);
+assert.ok(!existsSync(new URL("node_modules/@json-render/react", import.meta.url)));
 
 const documents = [
   "README.md", "llms.txt", "SKILL.md", ".agents/skills/json-render-rails/SKILL.md",

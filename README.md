@@ -62,7 +62,7 @@ The default replay uses seeded data and runs without a provider key.
 
 ## Build or integrate
 
-- Build the gem and npm archive with `bin/build`. Use the checkout as a Rails dependency and install the matching browser adapter when needed. [Installation](docs/getting-started.md#install-from-source).
+- Install the gem and matching browser adapter from the registries once the release is listed, or build both from a checkout. [Installation and upgrades](docs/getting-started.md#install-a-release).
 - Give an agent the integration guide for your app's components, authorization and Turbo setup. [Agent skill](.agents/skills/json-render-rails/SKILL.md).
 - Run `bin/test` for the full verification suite. Build the interactive documentation site with `npm run build:site`. [Serve the docs locally](docs/verification.md#build-the-documentation-site).
 
