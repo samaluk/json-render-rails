@@ -50,6 +50,15 @@ test("SpecStream applies independent copies and refuses recursive moves", () => 
   assert.doesNotThrow(() => JSON.stringify(stream.getResult()));
 });
 
+test("SpecStream continues across patches that traverse null parents", () => {
+  const stream = createRailsSpecStream();
+  stream.push(line("add", "/state", { form: null, rows: [null], unused: null }));
+  stream.push(line("add", "/state/form/name", "Ada"));
+  stream.push(line("replace", "/state/rows/0/count", 2));
+  stream.push(line("remove", "/state/unused/name"));
+  assert.deepEqual(stream.getResult().state, { form: { name: "Ada" }, rows: [{ count: 2 }], unused: null });
+});
+
 test("strict snapshots reject dangling references and cycles, while partial snapshots render available nodes", () => {
   const spec = {
     root: "panel",
@@ -70,6 +79,9 @@ test("untrusted expressions and projected props stay within size limits", () => 
   assert.throws(() => buildRenderPlan(spec), /expression budget/);
   spec.elements.text.props.text.$template = "${/large}".repeat(8);
   assert.throws(() => buildRenderPlan(spec), /Resolved props exceed the size limit/);
+  spec.elements.text.props.text = "Notice";
+  spec.elements.text.visible = { $value: { $template: "${/large}".repeat(33) }, eq: "Notice" };
+  assert.throws(() => buildRenderPlan(spec), /Visibility condition exceeds the expression budget/);
 });
 
 test("a registered hyphenated type and its virtual typed slot reach Rails", () => {
@@ -108,10 +120,25 @@ test("the Ruby contract produces a Core catalog with typed props and typed slot 
   assert.match(metricCatalog.prompt(), /count: Number of completed orders\./);
   assert.match(catalog.prompt(), /Use Dashboard\.summary for each slot entry/);
   assert.match(catalog.prompt(), /only inside Dashboard's summary slot/);
-  assert.equal(catalog.validate({
+  const spec = {
     root: "main", state: { count: 5 },
-    elements: { main: { type: "Dashboard", props: {}, children: [] } },
-  }).success, true);
+    elements: {
+      main: {
+        type: "Dashboard", props: {}, children: [], slots: { summary: ["summary"] },
+        on: { customEvent: { action: "pop", onSuccess: [{ set: { "/count": null } }] } },
+      },
+      summary: { type: "Dashboard.summary", props: { count: { $state: "/count" } }, children: [] },
+    },
+  };
+  const validated = catalog.validate(spec);
+  assert.equal(validated.success, true);
+  assert.deepEqual(validated.data, spec);
+  assert.equal(catalog.jsonSchema().properties.elements.additionalProperties.properties.on.type, "object");
+  spec.elements.summary.props.count = "5";
+  assert.deepEqual(catalog.validate(spec).error.issues.map(({ path }) => path), [["elements", "summary", "props", "count"]]);
+  spec.elements.summary.props.count = 5;
+  spec.elements.main.on.customEvent.action = "unknown";
+  assert.equal(catalog.validate(spec).success, false);
 });
 
 test("changed streamed leaves seed state without overwriting unrelated local changes", () => {
@@ -143,6 +170,30 @@ test("actions can invoke only own registered functions and only the host can nav
   await dispatchActions(actions, node, { state, abort }, runtime, null, () => null);
   assert.deepEqual(state.snapshot(), { number: 7 });
   assert.equal({}.injected, undefined);
+});
+
+test("follow-up arrays share a bounded step count across the event", async (t) => {
+  t.mock.method(console, "warn", () => {});
+  const state = createLocalState();
+  const abort = new AbortController();
+  const append = (count, value) => ({
+    action: "accept",
+    onSuccess: Array.from({ length: count }, () => ({
+      action: "pushState", params: { statePath: "/items", value },
+    })),
+  });
+  await dispatchActions([append(15, "first"), append(20, "second")], { context: {} }, { state, abort },
+    { actions: { accept: () => {} } }, null, () => null);
+  assert.deepEqual(state.get("/items"), [...Array(15).fill("first"), ...Array(15).fill("second")]);
+
+  const write = (index, value) => ({ set: { [`/step${index}`]: value } });
+  const actions = [
+    { action: "accept", onSuccess: Array.from({ length: 16 }, (_, i) => write(i, "first")) },
+    { action: "accept", onSuccess: Array.from({ length: 20 }, (_, i) => write(i + 16, "second")) },
+  ];
+  await dispatchActions(actions, { context: {} }, { state, abort }, { actions: { accept: () => {} } }, null, () => null);
+  assert.equal(state.get("/step31"), "second");
+  assert.equal(state.get("/step32"), undefined);
 });
 
 test("morphing Rails HTML retains focused and dirty controls", async () => {

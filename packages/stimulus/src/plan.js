@@ -86,8 +86,11 @@ export function buildRenderPlan(spec, stateModel = spec?.state ?? {}, runtime = 
       return null;
     }
     const repeat = element.repeat !== undefined;
+    if (element.visible !== undefined && !safeJson(element.visible, { maxInterpolations: 32 })) {
+      throw new Error("Visibility condition exceeds the expression budget");
+    }
     const { container, itemFilter: childFilter } = repeat && context.repeatBasePath === undefined
-      ? splitRepeatVisibility(element.visible)
+      ? splitRepeatVisibility(element.visible, context.directives)
       : { container: element.visible };
     const hidden = !checkedVisibility(itemFilter, context) || !checkedVisibility(container, context);
     if (!safeJson(rawProps, { maxInterpolations: 32 })) throw new Error("Component props exceed the expression budget");

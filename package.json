@@ -17,7 +17,7 @@
   },
   "devDependencies": {
     "@hotwired/turbo-rails": "8.0.23",
-    "@json-render/react": "0.23.2",
+    "@json-render/react": "0.24.0",
     "@playwright/test": "1.63.0",
     "esbuild": "0.28.2",
     "jsdom": "31.0.1",

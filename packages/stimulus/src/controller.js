@@ -112,13 +112,14 @@ export class JsonRenderController extends Controller {
       const decoder = new TextDecoder("utf-8", { fatal: true });
       let complete = false;
       try {
-        for (;;) {
+        while (!session.abort.signal.aborted) {
           const { done, value } = await reader.read();
-          if (done) break;
+          if (done || session.abort.signal.aborted) break;
           if (stream.push(decoder.decode(value, { stream: true }))) {
             await this.publish(session, stream.getResult(), true);
           }
         }
+        if (session.abort.signal.aborted) return;
         stream.push(decoder.decode());
         stream.finish();
         await this.publish(session, stream.getResult(), false);

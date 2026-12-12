@@ -6,6 +6,7 @@ import { act, createElement as h } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { createDirectiveRegistry, defineDirective, resolvePropValue } from "@json-render/core";
 import { JSONUIProvider, Renderer, useBoundProp, useFieldValidation } from "@json-render/react";
+import { renderSpec } from "@json-render/react/server";
 import { z } from "zod";
 import {
   chainedActionsSpec,
@@ -97,6 +98,8 @@ const directives = [defineDirective({
     return String(resolvePropValue(value.$upper, context)).toUpperCase();
   },
 })];
+const directiveOptions = { directives };
+const directiveRuntime = { directives: createDirectiveRegistry(directives) };
 const cases = [
   {
     name: "renderer / named header and footer slots plus default content",
@@ -148,6 +151,26 @@ const cases = [
     expected: [1, ["Auth flow", "Dark mode"]],
   },
   {
+    name: "repeat filter / a directive operand reads the current item",
+    spec: filterSpec({ shellVisibility: { $value: "TODO", eq: { $upper: { $item: "status" } } } }),
+    options: directiveOptions,
+    runtime: directiveRuntime,
+    serverComponents: {
+      Stack: registry.Stack,
+      Text: ({ props }) => h(registry.Text, { element: { props } }),
+    },
+    expected: ["Auth flow", "Dark mode"],
+  },
+  {
+    name: "repeat filter / a computed value reads the current item",
+    spec: filterSpec({ shellVisibility: {
+      $value: { $computed: "fullName", args: { first: { $item: "id" }, last: { $item: "status" } } },
+      eq: "4 done",
+    } }),
+    options: { functions },
+    expected: ["App icon"],
+  },
+  {
     name: "dynamic forms / state template interpolates two paths",
     spec: textSpec({ $template: "Hello, ${/user/name}! You have ${/count} messages." },
       { user: { name: "Alice" }, count: 3 }),
@@ -170,8 +193,8 @@ const cases = [
   {
     name: "directives / a registered directive resolves props",
     spec: textSpec({ $upper: "hello" }),
-    options: { directives },
-    runtime: { directives: createDirectiveRegistry(directives) },
+    options: directiveOptions,
+    runtime: directiveRuntime,
     expected: ["HELLO"],
   },
   {
@@ -208,8 +231,12 @@ await test("pinned React observations match Rails HTML", async (suite) => {
       const project = entry.project ?? texts;
       const react = markup(renderToStaticMarkup(reactElement(entry.spec, entry.options)));
       const rails = markup(responses[index]);
-      assert.deepEqual(project(react), entry.expected, "React 0.23.2 fixture outcome");
+      assert.deepEqual(project(react), entry.expected, "React fixture outcome");
       assert.deepEqual(project(rails), entry.expected, "Stimulus projection and Rails HTML outcome");
+      if (entry.serverComponents) {
+        const staticTree = renderSpec(entry.spec, { ...entry.options, components: entry.serverComponents });
+        assert.deepEqual(project(markup(renderToStaticMarkup(staticTree))), entry.expected, "React server outcome");
+      }
     });
   }
 });
@@ -228,6 +255,36 @@ test("chained actions / later $state expression reads the earlier write", async 
     assert.equal(requests(), 1, "the action chain only changes local state");
   });
 });
+
+for (const [phase, failure, expected] of [
+  ["onSuccess", false, ["Saved", "Saved"]],
+  ["onError", true, ["Could not save", "Could not save"]],
+]) {
+  test(`action follow-ups / ${phase} writes state before dispatching the next action`, async () => {
+    const spec = structuredClone(chainedActionsSpec);
+    spec.state.items = ["Pending"];
+    spec.elements.main.on.press = {
+      action: "save",
+      [phase]: [
+        { set: { "/items": failure ? "$error.message" : "Saved" } },
+        { action: "setState", params: { statePath: "/observed", value: { $state: "/items" } } },
+      ],
+    };
+    const save = async () => {
+      if (failure) throw new Error("Could not save");
+    };
+    await compareClients(spec, async ({ reactContainer, stimulusContainer, requests }) => {
+      assert.deepEqual(texts(reactContainer), ["Pending", "not yet set"]);
+      assert.deepEqual(texts(stimulusContainer), ["Pending", "not yet set"]);
+      await act(async () => reactContainer.querySelector("button").click());
+      stimulusContainer.querySelector("button").click();
+      await waitFor(() => texts(stimulusContainer)[1] === expected[1]);
+      assert.deepEqual(texts(reactContainer), expected);
+      assert.deepEqual(texts(stimulusContainer), expected);
+      assert.equal(requests(), 1);
+    }, { save });
+  });
+}
 
 test("dynamic forms / a native control writes to bound state", async () => {
   const spec = {
@@ -299,7 +356,7 @@ for (const [email, valid] of [["", false], ["test@example.com", true]]) {
   });
 }
 
-async function compareClients(spec, compare) {
+async function compareClients(spec, compare, actions = {}) {
   const { Application } = await import("@hotwired/stimulus");
   const { createRoot } = await import("react-dom/client");
   const reactContainer = document.createElement("div");
@@ -312,7 +369,7 @@ async function compareClients(spec, compare) {
   stimulusContainer.innerHTML = '<div data-json-render-target="output"></div>';
   document.body.append(stimulusContainer);
   const application = Application.start();
-  registerJsonRender(application);
+  registerJsonRender(application, { actions });
 
   let requests = 0;
   const originalFetch = globalThis.fetch;
@@ -326,7 +383,7 @@ async function compareClients(spec, compare) {
   };
 
   try {
-    await act(async () => react.render(reactElement(spec)));
+    await act(async () => react.render(reactElement(spec, { handlers: actions })));
     const controller = await waitFor(() =>
       application.getControllerForElementAndIdentifier(stimulusContainer, "json-render"));
     assert.equal(await controller.renderSpec(spec), true);

@@ -18,6 +18,6 @@
 
 ## Reference
 
-- [Compatibility](docs/compatibility.md): See verified behavior and limits for upstream v0.23.2.
+- [Compatibility](docs/compatibility.md): See verified behavior and limits for upstream v0.24.0.
 - [Verification](docs/verification.md): Reproduce tests and confirm package installation.
-- [Upstream json-render v0.23.2](https://github.com/vercel-labs/json-render/tree/c926907855d95dde328264350ac5464b60be201d): Consult the pinned implementation.
+- [Upstream json-render v0.24.0](https://github.com/vercel-labs/json-render/tree/35cd3fc05c471f9e1afdc343571fd506dbf1d77c): Consult the pinned implementation.

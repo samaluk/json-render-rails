@@ -115,6 +115,49 @@ test("renders a partial Rails response during the stream and preserves a native 
   expect(exceptions).toEqual([]);
 });
 
+test("a superseded stream cancels its reader without changing the active generation", async ({ page }) => {
+  await page.addInitScript(() => {
+    const fetch = window.fetch.bind(window);
+    const streams = [];
+    window.testStreams = streams;
+    window.fetch = async (url, options) => {
+      if (new URL(url, location.href).pathname !== "/generate") return fetch(url, options);
+      const title = streams.length === 0 ? "First dashboard" : "Replacement dashboard";
+      const stream = { waiting: false, cancelled: false };
+      streams.push(stream);
+      const body = new ReadableStream({
+        start(controller) {
+          stream.controller = controller;
+          const patches = [
+            { op: "add", path: "/root", value: "dashboard" },
+            { op: "add", path: "/elements/dashboard", value: { type: "OrderDashboard", props: { title } } },
+          ];
+          controller.enqueue(new TextEncoder().encode(patches.map((patch) => JSON.stringify(patch) + "\n").join("")));
+        },
+        pull() { stream.waiting = true; },
+        cancel() { stream.cancelled = true; },
+      }, { highWaterMark: 0 });
+      return new Response(body, { headers: { "Content-Type": "application/x-ndjson" } });
+    };
+  });
+  await page.goto("/");
+  await generate(page);
+  await expect(output(page).getByRole("heading")).toHaveText("First dashboard");
+  await expect.poll(() => page.evaluate(() => window.testStreams[0].waiting)).toBe(true);
+
+  await generate(page);
+  await expect(output(page).getByRole("heading")).toHaveText("Replacement dashboard");
+  await page.evaluate(() => window.testStreams[0].controller.enqueue(new TextEncoder().encode(
+    '{"op":"replace","path":"/elements/dashboard/props/title","value":"Late dashboard"}\n',
+  )));
+  await expect.poll(() => page.evaluate(() => window.testStreams[0].cancelled)).toBe(true);
+  await expect(workspace(page).getByRole("status")).toHaveText("Generating…");
+
+  await page.evaluate(() => window.testStreams[1].controller.close());
+  await expect(workspace(page).getByRole("status")).toBeEmpty();
+  await expect(output(page).getByRole("heading")).toHaveText("Replacement dashboard");
+});
+
 test("reconnects inside a Turbo Frame and replaces data when the demo session switches accounts", async ({ page }) => {
   await page.goto("/");
   await generate(page);

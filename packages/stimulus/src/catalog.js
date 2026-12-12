@@ -7,12 +7,12 @@ const schema = defineSchema((s) => ({
     root: s.string(),
     elements: s.record(s.object({
       type: s.ref("catalog.components"),
-      props: s.record(s.any()),
+      props: s.propsOf("catalog.components"),
       children: s.array(s.string()),
       slots: { ...s.record(s.array(s.string())), ...s.optional() },
       visible: { ...s.any(), ...s.optional() },
       repeat: { ...s.any(), ...s.optional() },
-      on: { ...s.any(), ...s.optional() },
+      on: { ...s.eventsOf("catalog.components"), ...s.optional() },
       watch: { ...s.any(), ...s.optional() },
     })),
     state: { ...s.record(s.any()), ...s.optional() },
@@ -32,6 +32,8 @@ const schema = defineSchema((s) => ({
     { name: "pushState", description: "Append to a browser state array. Params include statePath, value, and optional clearStatePath." },
     { name: "removeState", description: "Remove an array entry from browser state. Params include statePath and index." },
     { name: "validateForm", description: "Check registered fields and write the outcome to statePath, defaulting to /formValidation." },
+    { name: "push", description: "Push the current screen onto the browser state stack and set currentScreen. Params include screen." },
+    { name: "pop", description: "Restore the previous screen from the browser state stack." },
   ],
   defaultRules: [
     "Output a flat root/elements spec. Each child or named-slot reference must point to a key in elements.",
@@ -53,8 +55,7 @@ function convertEntries(entries, convert) {
 export function createRailsCatalog(contract) {
   if (!isRecord(contract?.components) || !safeJson(contract)) throw new TypeError("Invalid Rails component contract");
   const components = convertEntries(contract.components, (entry) => {
-    // Core 0.23.2 prints prop types and the component description in prompt().
-    // Include the Ruby parameter documentation there as well as in the schema.
+    // Include Ruby parameter documentation in the prompt and the schema.
     const propDocs = Object.entries(entry.props.properties ?? {}).flatMap(([name, schema]) =>
       typeof schema?.description === "string" ? [name + ": " + schema.description] : []
     );

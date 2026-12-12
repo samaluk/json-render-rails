@@ -1,5 +1,5 @@
 // Fixtures adapted from Vercel's Apache-2.0 React tests at
-// c926907855d95dde328264350ac5464b60be201d. See docs/compatibility.md.
+// 35cd3fc05c471f9e1afdc343571fd506dbf1d77c. See docs/compatibility.md.
 export const slotSpec = {
   root: "layout",
   elements: {

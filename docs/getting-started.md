@@ -123,7 +123,7 @@ a spec, with each child or slot key pointing to another entry in `elements`.
 Rails accepts hand-written leaves without a `children` key. For generated
 specs, include the canonical `children` array even on leaves. Use `children` for the default slot and `slots` for
 named slots. [Dashboard template](../playground/app/components/order_dashboard_component.html.erb) ·
-[Upstream schema](https://github.com/vercel-labs/json-render/blob/c926907855d95dde328264350ac5464b60be201d/packages/react/src/schema.ts#L83).
+[Upstream schema](https://github.com/vercel-labs/json-render/blob/35cd3fc05c471f9e1afdc343571fd506dbf1d77c/packages/react/src/schema.ts#L16).
 
 ## Next steps
 

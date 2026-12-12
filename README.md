@@ -66,5 +66,5 @@ The default replay uses seeded data and runs without a provider key.
 - Give an agent the integration guide for your app's components, authorization and Turbo setup. [Agent skill](.agents/skills/json-render-rails/SKILL.md).
 - Run `bin/test` for the full verification suite. Build the interactive documentation site with `npm run build:site`. [Serve the docs locally](docs/verification.md#build-the-documentation-site).
 
-The adapter uses json-render Core `0.23.2`.
+The adapter uses json-render Core `0.24.0`.
 [Upstream json-render](https://json-render.dev) · [Compatibility and limits](docs/compatibility.md) · [Apache 2.0 license](LICENSE).
