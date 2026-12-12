@@ -4,6 +4,37 @@ Render a flat json-render spec with a Rails ViewComponent. The example starts
 with a complete spec, so the page can render before you connect a generator.
 [Documentation site](https://samaluk.github.io/json-render-rails/).
 
+## Install a release
+
+Check that the same release version is listed for both packages before
+installing it. The examples use `0.24.0`. Use the source instructions below
+if the registries do not yet list the pair.
+[RubyGems](https://rubygems.org/gems/json-render-rails) ·
+[npm](https://www.npmjs.com/package/@json-render-rails/stimulus) ·
+[Release notes](https://github.com/samaluk/json-render-rails/releases).
+
+Add the gem to your application's Gemfile, then run `bundle install`.
+
+```ruby
+gem "json-render-rails", "0.24.0"
+```
+
+With jsbundling-rails, install the matching adapter and register it with
+your app's Stimulus application. With Importmap, the gem includes the
+adapter asset. [Stimulus setup](streaming.md#register-the-stimulus-adapter).
+
+```sh
+npm install --save-exact @json-render-rails/stimulus@0.24.0
+```
+
+To upgrade, review the release notes and compatibility tracker for the
+target version. Update the Gemfile pin and run `bundle update json-render-rails`.
+For jsbundling-rails, rerun the npm command with the same target version.
+For Importmap, the gem upgrade replaces the bundled asset. Commit the
+updated lockfiles with the version pins. The release's major and minor
+identify the upstream line. Check the compatibility tracker for the exact
+upstream patch. [Upstream compatibility](compatibility.md).
+
 ## Install from source
 
 Build the gem asset and matching npm archive from a single checkout. The

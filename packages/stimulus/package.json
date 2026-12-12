@@ -1,6 +1,6 @@
 {
   "name": "@json-render-rails/stimulus",
-  "version": "0.1.0",
+  "version": "0.24.0",
   "description": "Stimulus adapter for Rails-rendered json-render specs",
   "license": "Apache-2.0",
   "homepage": "https://samaluk.github.io/json-render-rails/",

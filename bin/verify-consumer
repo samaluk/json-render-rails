@@ -3,8 +3,10 @@
 
 require "bundler"
 require "fileutils"
+require "json"
 require "rubygems/package"
 require "tmpdir"
+require_relative "../lib/json_render_rails/version"
 
 ROOT = File.expand_path("..", __dir__)
 $stdout.sync = true
@@ -23,7 +25,6 @@ end
 Bundler.with_unbundled_env do
   gem_archive, npm_archive = case ARGV.length
   when 0
-    require_relative "../lib/json_render_rails/version"
     run!("./bin/build", directory: ROOT)
     [
       File.join(ROOT, "pkg/json-render-rails-#{JsonRenderRails::VERSION}.gem"),
@@ -37,17 +38,43 @@ Bundler.with_unbundled_env do
 
   [gem_archive, npm_archive].each { |path| abort "Archive missing: #{path}" unless File.file?(path) }
   spec = Gem::Package.new(gem_archive).spec
+  expected_spec = Gem::Specification.load(File.join(ROOT, "json-render-rails.gemspec"))
+  unless spec.full_name == expected_spec.full_name && spec.licenses == expected_spec.licenses &&
+      spec.runtime_dependencies == expected_spec.runtime_dependencies &&
+      spec.required_ruby_version == expected_spec.required_ruby_version
+    abort "Gem metadata differs from the source gemspec"
+  end
+
+  manifest_path = File.join(ROOT, "packages/stimulus/package.json")
+  stimulus = JSON.parse(File.read(manifest_path))
+  workspace = JSON.parse(File.read(File.join(ROOT, "package.json")))
+  locked = JSON.parse(File.read(File.join(ROOT, "package-lock.json"))).fetch("packages")
+  upstream = JsonRenderRails::UPSTREAM_VERSION
+  core = "@json-render/core"
+  react = "@json-render/react"
+  unless stimulus.fetch("version") == spec.version.to_s &&
+      locked.fetch("packages/stimulus").fetch("version") == spec.version.to_s &&
+      stimulus.dig("dependencies", core) == upstream &&
+      locked.dig("packages/stimulus", "dependencies", core) == upstream &&
+      locked.dig("node_modules/#{core}", "version") == upstream &&
+      locked.dig("node_modules/#{react}", "dev") == true &&
+      locked.dig("node_modules/#{react}", "version") == workspace.dig("devDependencies", react)
+    abort "Gem, npm manifests and lockfile disagree on the adapter version or upstream dependency pins"
+  end
 
   Dir.mktmpdir("json-render-rails-consumer") do |directory|
     FileUtils.cp_r(Dir.glob(File.join(ROOT, "test/consumer/*")), directory)
 
     gem_directory = File.join(directory, "installed-gems")
+    gem_paths = [gem_directory]
+    gem_paths.concat(Gem.path) unless ENV["CLEAN_CONSUMER"] == "1"
     env = {
       "BUNDLE_GEMFILE" => File.join(directory, "Gemfile"),
       "GEM_HOME" => gem_directory,
-      "GEM_PATH" => ([gem_directory] + Gem.path).join(File::PATH_SEPARATOR),
+      "GEM_PATH" => gem_paths.join(File::PATH_SEPARATOR),
       "JSON_RENDER_RAILS_GEM_DIRECTORY" => gem_directory,
-      "JSON_RENDER_RAILS_VERSION" => spec.version.to_s
+      "JSON_RENDER_RAILS_VERSION" => spec.version.to_s,
+      "JSON_RENDER_RAILS_MANIFEST" => manifest_path
     }
 
     install = ["gem", "install", gem_archive, "--no-document"]
@@ -58,5 +85,17 @@ Bundler.with_unbundled_env do
     run!("bundle", "exec", "ruby", "verify_rails.rb", directory: directory, env: env)
     run!("npm", "install", "--no-audit", "--no-fund", npm_archive, directory: directory)
     run!("node", "verify_stimulus.mjs", directory: directory, env: env)
+
+    npm_directory = File.join(directory, "node_modules/@json-render-rails/stimulus")
+    install_directories = [File.join(gem_directory, "gems", spec.full_name), npm_directory]
+    licenses = %w[LICENSE NOTICE] + Dir.glob("licenses/*.txt", base: ROOT)
+    install_directories.each do |installed|
+      licenses.each do |license|
+        packaged_file = File.join(installed, license)
+        unless File.file?(packaged_file) && FileUtils.compare_file(File.join(ROOT, license), packaged_file)
+          abort "Missing or different license file in #{installed}: #{license}"
+        end
+      end
+    end
   end
 end

@@ -1,0 +1,134 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+require "base64"
+require "digest"
+require "fileutils"
+require "json"
+require "open-uri"
+require_relative "../lib/json_render_rails/version"
+
+class ReleaseRegistry
+  GEM_NAME = "json-render-rails"
+  NPM_NAME = "@json-render-rails/stimulus"
+  STABLE_VERSION = /\A(?:0|[1-9]\d*)(?:\.(?:0|[1-9]\d*)){2}\z/
+
+  def initialize(version:, upstream:, archives:, read: method(:fetch))
+    @version = version
+    @upstream = version_parts(upstream)
+    @target = version_parts(version)
+    @archives = archives
+    @read = read
+    unless @upstream.first(2) == @target.first(2) && @target.last >= @upstream.last
+      raise "Adapter #{@version} must match upstream #{upstream}'s major and minor and meet its patch version"
+    end
+  end
+
+  def check(download_to: nil)
+    gem_archive = "#{GEM_NAME}-#{@version}.gem"
+    npm_archive = "json-render-rails-stimulus-#{@version}.tgz"
+    gems = "https://rubygems.org"
+    npm = "https://registry.npmjs.org"
+    gem_version = metadata("#{gems}/api/v2/rubygems/#{GEM_NAME}/versions/#{@version}.json")
+    package = metadata("#{npm}/@json-render-rails%2fstimulus")
+    npm_versions = package ? package.fetch("versions") : {}
+    npm_version = npm_versions[@version]
+    unless gem_version && npm_version
+      gem_versions = metadata("#{gems}/api/v1/versions/#{GEM_NAME}.json") || []
+      ruby_releases = gem_versions.select { |entry| entry.fetch("platform") == "ruby" }.map { |entry| entry.fetch("number") }
+      raise "RubyGems version endpoints disagree for #{@version}" if !gem_version && ruby_releases.include?(@version)
+
+      check_release_version(ruby_releases, npm_versions.keys, retrying: gem_version || npm_version)
+    end
+
+    gem_file = File.binread(File.join(@archives, gem_archive))
+    npm_file = File.binread(File.join(@archives, npm_archive))
+    if gem_version
+      unless gem_version.values_at("name", "version", "platform", "sha") ==
+          [GEM_NAME, @version, "ruby", Digest::SHA256.hexdigest(gem_file)]
+        raise "RubyGems metadata differs from the tested archive for #{GEM_NAME} #{@version}"
+      end
+      gem_file = verify_download("#{gems}/gems/#{gem_archive}", gem_file)
+    end
+
+    if npm_version
+      integrity = "sha512-#{Base64.strict_encode64(Digest::SHA512.digest(npm_file))}"
+      unless npm_version.values_at("name", "version") == [NPM_NAME, @version] &&
+          npm_version.fetch("dist").fetch("integrity") == integrity
+        raise "npm metadata differs from the tested archive for #{NPM_NAME} #{@version}"
+      end
+      npm_file = verify_download("#{npm}/@json-render-rails/stimulus/-/stimulus-#{@version}.tgz", npm_file)
+    end
+
+    statuses = { gem: gem_version ? "published" : "missing", npm: npm_version ? "published" : "missing" }
+    if download_to
+      missing = statuses.select { |_, status| status == "missing" }.keys
+      raise "Waiting for public packages: #{missing.join(', ')}" unless missing.empty?
+
+      FileUtils.mkdir_p(download_to)
+      File.binwrite(File.join(download_to, gem_archive), gem_file)
+      File.binwrite(File.join(download_to, npm_archive), npm_file)
+    end
+    statuses
+  end
+
+  private
+
+  def fetch(url)
+    URI.open(url, "Cache-Control" => "no-cache", open_timeout: 15, read_timeout: 30, &:read)
+  rescue OpenURI::HTTPError => error
+    raise unless error.io.status.first == "404"
+
+    nil
+  end
+
+  def metadata(url)
+    body = @read.call(url)
+    JSON.parse(body) if body
+  end
+
+  def verify_download(url, archive)
+    download = @read.call(url)
+    raise "Public download differs from the tested archive at #{url}" unless download&.b == archive
+
+    download
+  end
+
+  def version_parts(version)
+    raise "Expected a stable major.minor.patch version, got #{version}" unless STABLE_VERSION.match?(version)
+
+    version.split(".").map(&:to_i)
+  end
+
+  def check_release_version(gem_versions, npm_versions, retrying:)
+    stable = (gem_versions | npm_versions).grep(STABLE_VERSION).map { |version| version_parts(version) }
+    latest = stable.max
+    if latest && (latest <=> @target).positive?
+      raise "Refusing to publish #{@version} with stable #{latest.join('.')} already released"
+    end
+    return if retrying
+
+    previous = latest&.join(".")
+    if previous && !(gem_versions.include?(previous) && npm_versions.include?(previous))
+      raise "Finish publishing the existing adapter release #{previous} first"
+    end
+
+    major, minor, patch = @upstream
+    last_in_line = stable.select { |version| version.first(2) == [major, minor] }.max
+    patch = [patch, last_in_line.last + 1].max if last_in_line
+    expected = [major, minor, patch].join(".")
+    return if @version == expected
+
+    raise "Expected adapter release #{expected} for upstream #{@upstream.join('.')}, got #{@version}"
+  end
+end
+
+if $PROGRAM_NAME == __FILE__
+  abort "Usage: bin/release-registry [public-download-directory]" if ARGV.size > 1
+
+  root = File.expand_path("..", __dir__)
+  registry = ReleaseRegistry.new(version: JsonRenderRails::VERSION, upstream: JsonRenderRails::UPSTREAM_VERSION,
+    archives: File.join(root, "pkg"))
+  statuses = registry.check(download_to: ARGV.first)
+  statuses.each { |key, value| puts "#{key}=#{value}" }
+end

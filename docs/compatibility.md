@@ -5,7 +5,13 @@ This adapter uses `@json-render/core` 0.24.0. Its behavior reference is
 [`35cd3fc05c471f9e1afdc343571fd506dbf1d77c`](https://github.com/vercel-labs/json-render/tree/35cd3fc05c471f9e1afdc343571fd506dbf1d77c).
 React runs only in the conformance test. The production path uses Stimulus and
 Rails ViewComponent. [Release notes](https://github.com/vercel-labs/json-render/releases/tag/v0.24.0) ·
-[Changes since v0.23.2](https://github.com/vercel-labs/json-render/compare/v0.23.2...v0.24.0)
+[Changes since v0.23.2](https://github.com/vercel-labs/json-render/compare/v0.23.2...v0.24.0).
+Both npm releases and their source manifests match the tagged revision.
+The gem and Stimulus package both use release version `0.24.0`. Their
+major and minor follow upstream. Their patch number can advance for adapter
+fixes. `JsonRenderRails::UPSTREAM_VERSION` reports the exact Core version.
+[Core on npm](https://www.npmjs.com/package/@json-render/core/v/0.24.0) ·
+[React on npm](https://www.npmjs.com/package/@json-render/react/v/0.24.0).
 
 Run `bin/conformance` after `bin/setup`. The harness renders each shared spec
 with the installed React package and with the Rails adapter. The Rails side

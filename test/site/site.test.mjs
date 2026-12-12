@@ -210,8 +210,10 @@ test("desktop explores the streamed component map and follows its guide links", 
     await expect(docsNavigation.locator('a[aria-current="page"]')).toHaveText("Getting started");
     await page.getByText("On this page", { exact: true }).click();
     const toc = page.getByRole("navigation", { name: "On this page", exact: true });
+    await expect(toc.getByRole("link", { name: "Install a release" })).toBeVisible();
     await expect(toc.getByRole("link", { name: "Install from source" })).toBeVisible();
-    const copy = page.getByRole("button", { name: "Copy code", exact: true }).first();
+    const copy = page.locator(".code-example").filter({ hasText: "git clone https://github.com/samaluk/json-render-rails.git" })
+      .getByRole("button", { name: "Copy code", exact: true });
     await copy.click();
     await expect(copy).toHaveText("Copied");
     assert.match(await page.evaluate(() => navigator.clipboard.readText()), /git clone/);

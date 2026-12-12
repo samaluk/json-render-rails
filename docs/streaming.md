@@ -8,13 +8,16 @@ and render routes. [Quickstart](getting-started.md).
 ## Register the Stimulus adapter
 
 Reuse your app's existing Stimulus application. With jsbundling-rails,
-install the package archive from the same adapter checkout you used for
-the gem. Adjust the relative checkout path to match your project layout.
+install the [matching npm release](getting-started.md#install-a-release).
+For a source installation, use the archive built from the gem's checkout.
+Adjust the relative checkout path to match your project layout.
 
 ```sh
+version=$(ruby -r ../json-render-rails/lib/json_render_rails/version -e 'print JsonRenderRails::VERSION')
+archive="json-render-rails-stimulus-$version.tgz"
 mkdir -p vendor/packages
-cp ../json-render-rails/pkg/json-render-rails-stimulus-0.1.0.tgz vendor/packages/
-npm install ./vendor/packages/json-render-rails-stimulus-0.1.0.tgz
+cp "../json-render-rails/pkg/$archive" vendor/packages/
+npm install "./vendor/packages/$archive"
 ```
 
 With Propshaft and importmap-rails, pin the built asset from the gem in
