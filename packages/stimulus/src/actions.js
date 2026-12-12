@@ -92,6 +92,7 @@ function applyStateAction(name, params, state, getPlan, runtime) {
 /** Execute a declared component event using Core resolution and callbacks. */
 export async function dispatchActions(bindings, node, session, runtime, element, getPlan) {
   let steps = 0;
+  const stepBudget = { remaining: maxActions, limit: maxActions, reported: false };
   const { state, abort } = session;
 
   async function dispatch(binding) {
@@ -127,7 +128,7 @@ export async function dispatchActions(bindings, node, session, runtime, element,
     }
 
     await executeAction({
-      action,
+      action: { ...action, stepBudget },
       handler: (params) => builtin
         ? applyStateAction(binding.action, params, state, getPlan, runtime)
         : handler(params, { element, signal: abort.signal, getState: state.get }),

@@ -19,7 +19,7 @@ for (const integration of [adapter, bundle]) {
 const packageDirectory = fileURLToPath(new URL("node_modules/@json-render-rails/stimulus/", import.meta.url));
 const metadata = JSON.parse(readFileSync(join(packageDirectory, "package.json")));
 assert.equal(metadata.version, process.env.JSON_RENDER_RAILS_VERSION);
-assert.equal(metadata.dependencies["@json-render/core"], "0.23.2");
+assert.equal(metadata.dependencies["@json-render/core"], "0.24.0");
 
 const documents = [
   "README.md", "llms.txt", "SKILL.md", ".agents/skills/json-render-rails/SKILL.md",

@@ -76,12 +76,12 @@ the resource registry uses that app's configured ActiveRecord connection.
 
 ## Upstream responsibilities
 
-The browser adapter depends on `@json-render/core` 0.23.2 for the public
+The browser adapter depends on `@json-render/core` 0.24.0 for the public
 semantics it supports. The Rails catalog supplies the generator-facing
 component vocabulary. `@json-render/react` at the same version serves as a
 behavioral reference in tests. See the [upstream
 spec format](https://json-render.dev/docs/specs.md) and the
-[pinned source](https://github.com/vercel-labs/json-render/tree/c926907855d95dde328264350ac5464b60be201d).
+[pinned source](https://github.com/vercel-labs/json-render/tree/35cd3fc05c471f9e1afdc343571fd506dbf1d77c).
 
 ## ViewComponent discovery
 

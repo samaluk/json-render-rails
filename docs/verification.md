@@ -19,7 +19,7 @@ bin/test
 | Ruby typing | Sorbet and sorbet-runtime 0.6.13743, Tapioca 0.20.0 |
 | Rails JavaScript integrations | turbo-rails 2.0.23, stimulus-rails 1.3.4 |
 | Browser | @hotwired/stimulus 3.2.2, @hotwired/turbo-rails 8.0.23 |
-| Spec behavior and reference | @json-render/core and @json-render/react 0.23.2 |
+| Spec behavior and reference | @json-render/core and @json-render/react 0.24.0 |
 | JSON Schema conversion | Zod 4.6.7, imported by the adapter for the catalog conversion and bundled for Importmap |
 | Demo and data tests | sqlite3 gem 2.10.2 |
 
