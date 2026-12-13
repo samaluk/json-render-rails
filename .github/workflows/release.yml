@@ -66,13 +66,13 @@ jobs:
           test -s "docs/releases/$version.md"
           bin/release-registry
           echo "version=$version" >> "$GITHUB_OUTPUT"
-          sha256sum "pkg/json-render-rails-$version.gem" "pkg/json-render-rails-stimulus-$version.tgz" | tee -a "$GITHUB_STEP_SUMMARY"
+          sha256sum "pkg/json-render-rails-$version.gem" "pkg/samaluk-json-render-rails-stimulus-$version.tgz" | tee -a "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: packages-${{ github.sha }}
           path: |
             pkg/json-render-rails-${{ steps.package.outputs.version }}.gem
-            pkg/json-render-rails-stimulus-${{ steps.package.outputs.version }}.tgz
+            pkg/samaluk-json-render-rails-stimulus-${{ steps.package.outputs.version }}.tgz
           if-no-files-found: error
           overwrite: true
 
@@ -116,7 +116,7 @@ jobs:
           bin/release-registry | tee -a "$GITHUB_OUTPUT"
       - name: Publish the Stimulus adapter to npm
         if: steps.registry.outputs.npm == 'missing'
-        run: npm publish "./pkg/json-render-rails-stimulus-$VERSION.tgz" --access public --provenance --ignore-scripts --registry https://registry.npmjs.org/
+        run: npm publish "./pkg/samaluk-json-render-rails-stimulus-$VERSION.tgz" --access public --provenance --ignore-scripts --registry https://registry.npmjs.org/
       - name: Exchange the GitHub identity for RubyGems credentials
         if: ${{ !cancelled() && steps.registry.outcome == 'success' && steps.registry.outputs.gem == 'missing' }}
         id: rubygems
@@ -152,7 +152,7 @@ jobs:
           CLEAN_CONSUMER: '1'
         run: |
           bin/release-registry "$RUNNER_TEMP/public-packages"
-          bin/verify-consumer "$RUNNER_TEMP/public-packages/json-render-rails-$VERSION.gem" "$RUNNER_TEMP/public-packages/json-render-rails-stimulus-$VERSION.tgz"
+          bin/verify-consumer "$RUNNER_TEMP/public-packages/json-render-rails-$VERSION.gem" "$RUNNER_TEMP/public-packages/samaluk-json-render-rails-stimulus-$VERSION.tgz"
 
   release:
     needs: [verify, confirm]

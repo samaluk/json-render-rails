@@ -3,8 +3,8 @@ import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Controller } from "@hotwired/stimulus";
-import * as adapter from "@json-render-rails/stimulus";
-import * as bundle from "@json-render-rails/stimulus/bundle";
+import * as adapter from "@samaluk/json-render-rails-stimulus";
+import * as bundle from "@samaluk/json-render-rails-stimulus/bundle";
 
 const contract = JSON.parse(readFileSync(join(process.env.JSON_RENDER_RAILS_GEM_DIRECTORY, "consumer-catalog.json"), "utf8"));
 for (const integration of [adapter, bundle]) {
@@ -16,7 +16,7 @@ for (const integration of [adapter, bundle]) {
   assert.equal(typeof integration.startJsonRender, "function");
 }
 
-const packageDirectory = fileURLToPath(new URL("node_modules/@json-render-rails/stimulus/", import.meta.url));
+const packageDirectory = fileURLToPath(new URL("node_modules/@samaluk/json-render-rails-stimulus/", import.meta.url));
 const metadata = JSON.parse(readFileSync(join(packageDirectory, "package.json")));
 const manifest = JSON.parse(readFileSync(process.env.JSON_RENDER_RAILS_MANIFEST));
 assert.equal(metadata.version, process.env.JSON_RENDER_RAILS_VERSION);

@@ -99,7 +99,7 @@ raise "Rails did not render an import map" unless import_map
 
 imports = JSON.parse(import_map.text).fetch("imports")
 application = client.get(imports.fetch("application"))
-adapter_path = imports.fetch("@json-render-rails/stimulus")
+adapter_path = imports.fetch("@samaluk/json-render-rails-stimulus")
 raise "Expected a fingerprinted adapter path: #{adapter_path}" unless adapter_path.match?(%r{\A/assets/json_render_rails-[0-9a-f]+\.js\z})
 
 adapter = client.get(adapter_path)

@@ -140,15 +140,15 @@ release at that commit. [Release workflow](https://github.com/samaluk/json-rende
    to the numerical RubyGems user ID. RubyGems converts the pending entry
    after the first successful push. [RubyGems trusted publishing](https://guides.rubygems.org/trusted-publishing/#pushing-a-new-gem-with-a-trusted-publisher).
 2. npm requires the package to exist before you can configure a trusted
-   publisher. Use an existing npm account with rights to publish under
-   `@json-render-rails`. From the workflow run for the exact merged commit,
+   publisher. Sign in to the npm account that owns `@samaluk`.
+   From the workflow run for the exact merged commit,
    download `packages-COMMIT` and check its SHA-256 against the **Record the
    version and archive digests** step. Publish the tested 0.24.0 archive with
    an interactive npm session and account 2FA.
 
    ```sh
    npm login --auth-type=web --registry=https://registry.npmjs.org/
-   npm publish ./json-render-rails-stimulus-0.24.0.tgz --access public --ignore-scripts --registry=https://registry.npmjs.org/
+   npm publish ./samaluk-json-render-rails-stimulus-0.24.0.tgz --access public --ignore-scripts --registry=https://registry.npmjs.org/
    ```
 
    For subsequent npm versions, add a GitHub Actions trusted publisher for

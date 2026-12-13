@@ -10,7 +10,7 @@ Check that the same release version is listed for both packages before
 installing it. The examples use `0.24.0`. Use the source instructions below
 if the registries do not yet list the pair.
 [RubyGems](https://rubygems.org/gems/json-render-rails) ·
-[npm](https://www.npmjs.com/package/@json-render-rails/stimulus) ·
+[npm](https://www.npmjs.com/package/@samaluk/json-render-rails-stimulus) ·
 [Release notes](https://github.com/samaluk/json-render-rails/releases).
 
 Add the gem to your application's Gemfile, then run `bundle install`.
@@ -24,7 +24,7 @@ your app's Stimulus application. With Importmap, the gem includes the
 adapter asset. [Stimulus setup](streaming.md#register-the-stimulus-adapter).
 
 ```sh
-npm install --save-exact @json-render-rails/stimulus@0.24.0
+npm install --save-exact @samaluk/json-render-rails-stimulus@0.24.0
 ```
 
 To upgrade, review the release notes and compatibility tracker for the
