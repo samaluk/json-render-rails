@@ -10,7 +10,7 @@ require_relative "../lib/json_render_rails/version"
 
 class ReleaseRegistry
   GEM_NAME = "json-render-rails"
-  NPM_NAME = "@json-render-rails/stimulus"
+  NPM_NAME = "@samaluk/json-render-rails-stimulus"
   STABLE_VERSION = /\A(?:0|[1-9]\d*)(?:\.(?:0|[1-9]\d*)){2}\z/
 
   def initialize(version:, upstream:, archives:, read: method(:fetch))
@@ -26,11 +26,11 @@ class ReleaseRegistry
 
   def check(download_to: nil)
     gem_archive = "#{GEM_NAME}-#{@version}.gem"
-    npm_archive = "json-render-rails-stimulus-#{@version}.tgz"
+    npm_archive = "#{NPM_NAME.delete_prefix("@").tr("/", "-")}-#{@version}.tgz"
     gems = "https://rubygems.org"
     npm = "https://registry.npmjs.org"
     gem_version = metadata("#{gems}/api/v2/rubygems/#{GEM_NAME}/versions/#{@version}.json")
-    package = metadata("#{npm}/@json-render-rails%2fstimulus")
+    package = metadata("#{npm}/#{NPM_NAME.sub("/", "%2f")}")
     npm_versions = package ? package.fetch("versions") : {}
     npm_version = npm_versions[@version]
     unless gem_version && npm_version
@@ -57,7 +57,8 @@ class ReleaseRegistry
           npm_version.fetch("dist").fetch("integrity") == integrity
         raise "npm metadata differs from the tested archive for #{NPM_NAME} #{@version}"
       end
-      npm_file = verify_download("#{npm}/@json-render-rails/stimulus/-/stimulus-#{@version}.tgz", npm_file)
+      npm_tarball = "#{File.basename(NPM_NAME)}-#{@version}.tgz"
+      npm_file = verify_download("#{npm}/#{NPM_NAME}/-/#{npm_tarball}", npm_file)
     end
 
     statuses = { gem: gem_version ? "published" : "missing", npm: npm_version ? "published" : "missing" }

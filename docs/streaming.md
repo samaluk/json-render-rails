@@ -14,7 +14,7 @@ Adjust the relative checkout path to match your project layout.
 
 ```sh
 version=$(ruby -r ../json-render-rails/lib/json_render_rails/version -e 'print JsonRenderRails::VERSION')
-archive="json-render-rails-stimulus-$version.tgz"
+archive="samaluk-json-render-rails-stimulus-$version.tgz"
 mkdir -p vendor/packages
 cp "../json-render-rails/pkg/$archive" vendor/packages/
 npm install "./vendor/packages/$archive"
@@ -25,7 +25,7 @@ With Propshaft and importmap-rails, pin the built asset from the gem in
 and `javascript_importmap_tags`.
 
 ```ruby
-pin "@json-render-rails/stimulus", to: "json_render_rails.js"
+pin "@samaluk/json-render-rails-stimulus", to: "json_render_rails.js"
 ```
 
 In either setup, add the following to
@@ -35,7 +35,7 @@ imported by that file. The default jsbundling layout imports
 `controllers/application`.
 
 ```js
-import { registerJsonRender } from "@json-render-rails/stimulus"
+import { registerJsonRender } from "@samaluk/json-render-rails-stimulus"
 
 registerJsonRender(application)
 ```

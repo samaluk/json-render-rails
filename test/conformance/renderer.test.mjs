@@ -33,7 +33,7 @@ for (const name of [
 }
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
-const { buildRenderPlan, registerJsonRender } = await import("@json-render-rails/stimulus");
+const { buildRenderPlan, registerJsonRender } = await import("@samaluk/json-render-rails-stimulus");
 
 const registry = {
   Text: ({ element }) => h("span", { "data-testid": "text" }, element.props.text),

@@ -7,9 +7,9 @@ load File.expand_path("../bin/release-registry", __dir__)
 class ReleaseRegistryTest < Minitest::Test
   GEM_API = "https://rubygems.org/api/v2/rubygems/json-render-rails/versions/0.24.0.json"
   GEM_HISTORY = "https://rubygems.org/api/v1/versions/json-render-rails.json"
-  NPM_API = "https://registry.npmjs.org/@json-render-rails%2fstimulus"
+  NPM_API = "https://registry.npmjs.org/@samaluk%2fjson-render-rails-stimulus"
   GEM_DOWNLOAD = "https://rubygems.org/gems/json-render-rails-0.24.0.gem"
-  NPM_DOWNLOAD = "https://registry.npmjs.org/@json-render-rails/stimulus/-/stimulus-0.24.0.tgz"
+  NPM_DOWNLOAD = "https://registry.npmjs.org/@samaluk/json-render-rails-stimulus/-/json-render-rails-stimulus-0.24.0.tgz"
 
   def setup
     @directory = Dir.mktmpdir
@@ -48,7 +48,7 @@ class ReleaseRegistryTest < Minitest::Test
     @responses[NPM_DOWNLOAD] = @npm_bytes
     assert_equal({ gem: "published", npm: "published" }, @registry.check(download_to: download))
     assert_equal @gem_bytes, File.binread(File.join(download, "json-render-rails-0.24.0.gem"))
-    assert_equal @npm_bytes, File.binread(File.join(download, "json-render-rails-stimulus-0.24.0.tgz"))
+    assert_equal @npm_bytes, File.binread(File.join(download, "samaluk-json-render-rails-stimulus-0.24.0.tgz"))
   end
 
   def test_rejects_an_existing_version_with_a_different_checksum
@@ -94,7 +94,7 @@ class ReleaseRegistryTest < Minitest::Test
 
   def registry(version, upstream: "0.24.0")
     File.binwrite(File.join(@directory, "json-render-rails-#{version}.gem"), @gem_bytes)
-    File.binwrite(File.join(@directory, "json-render-rails-stimulus-#{version}.tgz"), @npm_bytes)
+    File.binwrite(File.join(@directory, "samaluk-json-render-rails-stimulus-#{version}.tgz"), @npm_bytes)
     @responses["https://rubygems.org/api/v2/rubygems/json-render-rails/versions/#{version}.json"] ||= nil
     ReleaseRegistry.new(version:, upstream:, archives: @directory, read: @responses.method(:fetch))
   end
@@ -111,7 +111,7 @@ class ReleaseRegistryTest < Minitest::Test
 
   def public_npm
     integrity = "sha512-#{Base64.strict_encode64(Digest::SHA512.digest(@npm_bytes))}"
-    release = { name: "@json-render-rails/stimulus", version: "0.24.0", dist: { integrity: } }
+    release = { name: "@samaluk/json-render-rails-stimulus", version: "0.24.0", dist: { integrity: } }
     @responses[NPM_API] = JSON.generate(versions: { "0.24.0" => release })
     @responses[NPM_DOWNLOAD] = @npm_bytes
   end

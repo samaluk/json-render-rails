@@ -28,7 +28,7 @@ Bundler.with_unbundled_env do
     run!("./bin/build", directory: ROOT)
     [
       File.join(ROOT, "pkg/json-render-rails-#{JsonRenderRails::VERSION}.gem"),
-      File.join(ROOT, "pkg/json-render-rails-stimulus-#{JsonRenderRails::VERSION}.tgz")
+      File.join(ROOT, "pkg/samaluk-json-render-rails-stimulus-#{JsonRenderRails::VERSION}.tgz")
     ]
   when 2
     ARGV.map { |path| File.expand_path(path) }
@@ -86,7 +86,7 @@ Bundler.with_unbundled_env do
     run!("npm", "install", "--no-audit", "--no-fund", npm_archive, directory: directory)
     run!("node", "verify_stimulus.mjs", directory: directory, env: env)
 
-    npm_directory = File.join(directory, "node_modules/@json-render-rails/stimulus")
+    npm_directory = File.join(directory, "node_modules/@samaluk/json-render-rails-stimulus")
     install_directories = [File.join(gem_directory, "gems", spec.full_name), npm_directory]
     licenses = %w[LICENSE NOTICE] + Dir.glob("licenses/*.txt", base: ROOT)
     install_directories.each do |installed|
