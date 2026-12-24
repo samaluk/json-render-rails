@@ -4,6 +4,7 @@ node_modules/
 pkg/
 packages/*/dist/
 app/assets/javascripts/json_render_rails.js
+.tear-failures/
 playground/log/
 playground/tmp/
 playground/storage/
