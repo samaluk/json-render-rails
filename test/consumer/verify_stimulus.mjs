@@ -25,7 +25,9 @@ for (const field of ["name", "version", "license", "repository", "dependencies",
 }
 const installedCore = JSON.parse(readFileSync(new URL("node_modules/@json-render/core/package.json", import.meta.url)));
 assert.equal(installedCore.version, manifest.dependencies["@json-render/core"]);
-assert.ok(!existsSync(new URL("node_modules/@json-render/react", import.meta.url)));
+for (const developmentPackage of ["@json-render/react", "@anomaly"]) {
+  assert.ok(!existsSync(new URL(`node_modules/${developmentPackage}`, import.meta.url)), `Installed ${developmentPackage}`);
+}
 
 const documents = [
   "README.md", "llms.txt", "SKILL.md", ".agents/skills/json-render-rails/SKILL.md",
@@ -47,7 +49,18 @@ for (const document of documents) {
 }
 
 const gemsDirectory = join(process.env.JSON_RENDER_RAILS_GEM_DIRECTORY, "gems");
-const gemBundle = join(gemsDirectory, `json-render-rails-${metadata.version}`, "app/assets/javascripts/json_render_rails.js");
+const gemDirectory = join(gemsDirectory, `json-render-rails-${metadata.version}`);
+const gemBundle = join(gemDirectory, "app/assets/javascripts/json_render_rails.js");
 assert.deepEqual(readFileSync(gemBundle), readFileSync(join(packageDirectory, "dist/json-render-rails.js")));
+
+// Property tests and their tooling stay in the repository.
+for (const directory of [packageDirectory, gemDirectory]) {
+  for (const path of readdirSync(directory, { recursive: true })) {
+    assert.doesNotMatch(path, /^test\/(?:js|browser)(?:\/|$)|tear/i, `Published ${path}`);
+    if (/\.(?:[cm]?js|json|rb)$/.test(path)) {
+      assert.ok(!readFileSync(join(directory, path), "utf8").includes("@anomaly/tear"), `${path} refers to Tear`);
+    }
+  }
+}
 
 console.log("Installed npm package exports the Stimulus controller and ships the same browser bundle as the gem.");

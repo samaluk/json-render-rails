@@ -22,6 +22,7 @@ bin/test
 | Spec behavior and reference | @json-render/core and @json-render/react 0.24.0 |
 | JSON Schema conversion | Zod 4.6.7, imported by the adapter for the catalog conversion and bundled for Importmap |
 | Demo and data tests | sqlite3 gem 2.10.2 |
+| Generated schedules | @anomaly/tear 0.4.0, a development dependency of the repository |
 
 ## Checks
 
@@ -30,10 +31,10 @@ The steps below can also run individually.
 | Command | What it checks |
 | --- | --- |
 | `bin/test-ruby` | Ruby contracts, rendering, queries, authorization and application-level boundaries |
-| `npm test` | SpecStream, local browser behavior and comparison with the matching React package |
+| `npm test` | SpecStream, local browser behavior, [generated schedules](#generated-schedules) and comparison with the matching React package |
 | `bin/conformance` | Differential behavior against the pinned React renderer |
 | `bin/typing` | A typed Rails app that generates gem and slot RBIs, runs Sorbet, and exercises DTOs and authorized records |
-| `bin/test-browser` | A seeded Rails app in Chromium with incremental HTML, native controls and Turbo navigation |
+| `bin/test-browser` | A seeded Rails app in Chromium with incremental HTML, native controls, Turbo navigation and a short run of generated schedules |
 | `npm run build:site` | Builds the six-checkpoint Stream Atlas, two-account report, HTML guides and Markdown in `.build/site/` |
 | `npm run test:site` | Checks links and fragments, then exercises checkpoint replay, component inspection, the interactive report, navigation and code copying in desktop and mobile Chromium |
 | `bin/build` | A Ruby gem and matching npm archive in `pkg/` |
@@ -55,6 +56,53 @@ gem home without access to the development gem installation.
 The [compatibility tracker](compatibility.md) describes the upstream features
 covered and the differences that matter to applications. The [playground
 guide](playground.md) explains how to repeat the live provider path.
+
+## Generated schedules
+
+[Tear](https://github.com/anomalyco/tear) generates inputs for the shipped
+parser and Stimulus controller, shrinks a failure to its simplest case and
+prints a command that replays it.
+
+| File | What varies |
+| --- | --- |
+| `test/js/spec_stream.property.test.mjs` | Patches, ignored lines, line endings, the final newline and byte splits, including splits inside UTF-8 characters |
+| `test/js/lifecycle.property.test.mjs` | Chunks, partial renders, edits, failures, overlapping generations, moved widgets and Turbo removal or restoration, in jsdom with HTML from a real Rails process |
+| `test/browser/lifecycle.spec.mjs` | A smaller set of the same events in Chromium with the playground's Rails renders and Turbo's own cache |
+
+The lifecycle test also loads the controller with one source line changed,
+for six different regressions. Tear has to find each one, shrink it,
+reproduce it from its token, and see the unmodified controller pass the
+same input.
+
+Failures print a `PBT_REPLAY` command. Node failures are also saved in the
+ignored `.tear-failures/` directory and run first next time. The default
+seeds are fixed, so CI checks the same cases on every change. Choose another
+seed and more cases to search further.
+
+```sh
+PBT_SEED=7 PBT_PROFILE=nightly node --test test/js/lifecycle.property.test.mjs
+PBT_SEED=7 PBT_MAX_RUNS=50 bin/test-browser lifecycle
+```
+
+A Node token replays the whole schedule, because the test decides when
+every response arrives and the page has no timers. Steps in one task share
+the order JavaScript gives their promise reactions. In Chromium the token
+replays the same actions and response order. Rails, layout and Chromium's
+own task timing stay outside its control. Neither covers real network
+buffering or browsers other than Chromium.
+
+A bound control keeps its edit until the generator changes that value or a
+new generation supplies one. Before a new generation's first render, its
+state applies to the previous HTML, so the tests only compare a control
+with its state after that render.
+
+`@anomaly/tear-browser` 0.4.0 was also tried with real Turbo and recorded
+Rails HTML. It replayed exactly and shrank a planted bug to six steps. It
+needs Bun, a second Chromium build and recorded responses in place of
+Rails. Its scheduler does not see same-origin requests, which the adapter
+requires, and the form's `FormData` body never arrived. Both needed a
+replacement `fetch`. The Playwright test covers the same events against
+real Rails.
 
 ## Build the documentation site
 
