@@ -16,6 +16,7 @@
     "test:browser": "playwright test --config test/browser/playwright.config.mjs"
   },
   "devDependencies": {
+    "@anomaly/tear": "0.4.0",
     "@hotwired/turbo-rails": "8.0.23",
     "@json-render/react": "0.24.0",
     "@playwright/test": "1.63.0",

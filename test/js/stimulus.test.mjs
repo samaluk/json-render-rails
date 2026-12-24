@@ -215,3 +215,14 @@ test("morphing Rails HTML retains focused and dirty controls", async () => {
   assert.equal(output.querySelector("#toggle").checked, true);
   assert.equal(output.querySelector("span").textContent, "More results");
 });
+
+test("an edit is dropped when its key returns as a different kind of control", async () => {
+  const { morphRailsOutput } = await import("../../packages/stimulus/src/dom.js");
+  const output = document.createElement("div");
+  output.innerHTML = '<input data-json-render-key="field" value="old">';
+  output.firstElementChild.value = "edited";
+  let kept;
+  morphRailsOutput(output, '<input data-json-render-key="field" type="checkbox" value="yes">', (edited) => { kept = [...edited]; });
+  assert.equal(output.firstElementChild.value, "yes");
+  assert.deepEqual(kept, []);
+});

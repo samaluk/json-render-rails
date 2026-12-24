@@ -35,17 +35,25 @@ export class JsonRenderController extends Controller {
     this.beforeCache = this.beforeCache.bind(this);
     for (const name of events) this.element.addEventListener(name, this.handleEvent);
     this.element.ownerDocument.addEventListener("turbo:before-cache", this.beforeCache);
-    if (this.hasSpecValue) {
+    const { detached } = this;
+    this.detached = null;
+    if (this.hasSpecValue && !detached?.rendered) {
       try {
         this.renderSpec(this.specValue);
       } catch (error) {
         this.reportError(error, this.begin());
       }
+    } else if (detached) {
+      this.sync(this.begin(detached));
     }
   }
 
   disconnect() {
+    const { session } = this;
     this.stop();
+    if (session?.generating) this.setStatus("");
+    // Moving the element reconnects this controller with its output in place.
+    this.detached = session?.plan ? session : null;
     for (const name of events) this.element.removeEventListener(name, this.handleEvent);
     this.element.ownerDocument.removeEventListener("turbo:before-cache", this.beforeCache);
   }
@@ -64,10 +72,9 @@ export class JsonRenderController extends Controller {
     this.session = null;
   }
 
-  begin() {
+  begin({ state = createLocalState(), spec = null, rendered = false } = {}) {
     this.stop();
-    const state = createLocalState();
-    const session = { state, abort: new AbortController(), spec: null, plan: null, previous: null };
+    const session = { state, abort: new AbortController(), spec, rendered, plan: null, previous: null, generating: false };
     session.unsubscribe = state.subscribe(() => this.sync(session));
     this.session = session;
     return session;
@@ -99,6 +106,7 @@ export class JsonRenderController extends Controller {
     const session = this.begin();
     const form = event.currentTarget;
     const FormData = this.element.ownerDocument.defaultView.FormData;
+    session.generating = true;
     this.setStatus("Generating…");
 
     try {
@@ -131,6 +139,8 @@ export class JsonRenderController extends Controller {
       if (this.session === session) this.setStatus("");
     } catch (error) {
       this.reportError(error, session);
+    } finally {
+      session.generating = false;
     }
   }
 
@@ -175,8 +185,12 @@ export class JsonRenderController extends Controller {
     if (responseType && !/^text\/html(?:;|$)/i.test(responseType)) throw new Error("Expected Rails HTML");
     const html = await response.text();
     if (this.session !== session || session.abort.signal.aborted || !this.hasOutputTarget) return;
-    morphRailsOutput(this.outputTarget, html);
-    this.sync(session);
+    const firstRender = !session.rendered;
+    session.rendered = true;
+    morphRailsOutput(this.outputTarget, html, (edited) => {
+      this.sync(session);
+      if (firstRender) this.adoptEdits(session, edited);
+    });
     this.element.dispatchEvent(new CustomEvent("json-render:rendered", { bubbles: true, detail: { partial } }));
   }
 
@@ -186,6 +200,20 @@ export class JsonRenderController extends Controller {
     if (!plan) return;
     session.plan = plan;
     updateLocalDom(this.outputTarget, plan);
+  }
+
+  // An edit can outlive the generation it was made in. Record it when the new
+  // generation first renders, unless that generation supplies its own value.
+  adoptEdits(session, edited) {
+    for (const control of edited) {
+      const root = componentRoot(control);
+      const node = session.plan?.nodes.get(root?.dataset.jsonRenderKey);
+      const prop = node && bindingProp(control, root);
+      const path = prop && node.bindings?.[prop];
+      if (path && session.state.get(path) === undefined) {
+        session.state.set(path, readControl(control, prop, node.props[prop]));
+      }
+    }
   }
 
   handleEvent(event) {

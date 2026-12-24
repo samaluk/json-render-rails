@@ -4,6 +4,8 @@ export const keySelector = "[data-json-render-key]";
 const controls = "input,textarea,select";
 const bindingSelector = controls + ",[data-json-render-bind]";
 const updateSelector = bindingSelector + ",button,[data-json-render-text],[data-json-render-disabled],[data-json-render-attribute]";
+// Values this adapter last wrote, so a morph can tell them from a person's edits.
+const written = new WeakMap();
 
 export function componentRoot(element) {
   return element?.closest?.(keySelector);
@@ -37,7 +39,14 @@ export function readControl(control, prop, currentValue) {
   return controlValue(control, prop, currentValue);
 }
 
+function nativeValue(control) {
+  if (control.matches("input[type=checkbox],input[type=radio]")) return control.checked;
+  if (control.matches("select")) return JSON.stringify(Array.from(control.selectedOptions, (option) => option.value));
+  return control.value;
+}
+
 function writeControl(control, prop, value) {
+  const previous = nativeValue(control);
   if (prop === "checked" && typeof value === "boolean") {
     control.checked = value;
   } else if (prop === "value" && control.matches("select[multiple]") && Array.isArray(value)) {
@@ -46,6 +55,7 @@ function writeControl(control, prop, value) {
   } else if (prop === "value" && ["string", "number"].includes(typeof value) && control.value !== String(value)) {
     control.value = String(value);
   }
+  if (nativeValue(control) !== previous) written.set(control, nativeValue(control));
 }
 
 export function updateLocalDom(output, plan) {
@@ -85,7 +95,7 @@ export function updateLocalDom(output, plan) {
 }
 
 function snapshotControl(element) {
-  if (element.matches("input[type=file]")) return null;
+  if (element.matches("input[type=file]") || written.get(element) === nativeValue(element)) return null;
   if (element.matches("input[type=checkbox],input[type=radio]")) {
     return element.checked !== element.defaultChecked ? { checked: element.checked } : null;
   }
@@ -109,8 +119,11 @@ function nodeKey(node) {
   return undefined;
 }
 
-/** Morph trusted Rails HTML, preserving dirty native controls and selection. */
-export function morphRailsOutput(output, html) {
+/**
+ * Morph trusted Rails HTML, preserving dirty native controls and selection.
+ * `project` receives the controls that kept an edit and applies browser state.
+ */
+export function morphRailsOutput(output, html, project = () => {}) {
   const next = output.cloneNode(false);
   next.innerHTML = html;
   next.querySelectorAll("script").forEach((script) => script.remove());
@@ -122,7 +135,7 @@ export function morphRailsOutput(output, html) {
   const dirty = new Map();
   for (const element of output.querySelectorAll(controls)) {
     const snapshot = snapshotControl(element);
-    if (snapshot) dirty.set(element, snapshot);
+    if (snapshot) dirty.set(element, { type: element.type, ...snapshot });
   }
   morphdom(output, next, {
     childrenOnly: true,
@@ -133,13 +146,17 @@ export function morphRailsOutput(output, html) {
     },
   });
   for (const [element, snapshot] of dirty) {
-    if (!output.contains(element)) continue;
+    if (!output.contains(element) || element.type !== snapshot.type) {
+      dirty.delete(element);
+      continue;
+    }
     if ("value" in snapshot) element.value = snapshot.value;
     if ("checked" in snapshot) element.checked = snapshot.checked;
     if ("options" in snapshot) {
       for (const option of element.options) option.selected = snapshot.options.has(option.value);
     }
   }
+  project(dirty.keys());
   if (hasFocus && output.contains(active) && output.ownerDocument.activeElement !== active) {
     active.focus({ preventScroll: true });
   }
