@@ -185,9 +185,12 @@ export class JsonRenderController extends Controller {
     if (responseType && !/^text\/html(?:;|$)/i.test(responseType)) throw new Error("Expected Rails HTML");
     const html = await response.text();
     if (this.session !== session || session.abort.signal.aborted || !this.hasOutputTarget) return;
+    const firstRender = !session.rendered;
     session.rendered = true;
-    morphRailsOutput(this.outputTarget, html);
-    this.sync(session);
+    morphRailsOutput(this.outputTarget, html, (edited) => {
+      this.sync(session);
+      if (firstRender) this.adoptEdits(session, edited);
+    });
     this.element.dispatchEvent(new CustomEvent("json-render:rendered", { bubbles: true, detail: { partial } }));
   }
 
@@ -197,6 +200,20 @@ export class JsonRenderController extends Controller {
     if (!plan) return;
     session.plan = plan;
     updateLocalDom(this.outputTarget, plan);
+  }
+
+  // An edit can outlive the generation it was made in. Record it when the new
+  // generation first renders, unless that generation supplies its own value.
+  adoptEdits(session, edited) {
+    for (const control of edited) {
+      const root = componentRoot(control);
+      const node = session.plan?.nodes.get(root?.dataset.jsonRenderKey);
+      const prop = node && bindingProp(control, root);
+      const path = prop && node.bindings?.[prop];
+      if (path && session.state.get(path) === undefined) {
+        session.state.set(path, readControl(control, prop, node.props[prop]));
+      }
+    }
   }
 
   handleEvent(event) {
