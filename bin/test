@@ -1,10 +1,21 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
-bin/test-ruby
+
+bin/build
+version=$(ruby -r ./lib/json_render_rails/version -e 'print JsonRenderRails::VERSION')
+(
+  bin/test-ruby
+  bin/typing
+  bin/verify-consumer "pkg/json-render-rails-$version.gem" "pkg/samaluk-json-render-rails-stimulus-$version.tgz"
+) &
+ruby_checks=$!
+trap 'wait "$ruby_checks"' EXIT
+
 npm test
-bin/typing
-bin/test-browser
+npm run test:browser
 npm run build:site
 npm run test:site
-bin/verify-consumer
+
+trap - EXIT
+wait "$ruby_checks"

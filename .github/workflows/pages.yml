@@ -47,13 +47,13 @@ jobs:
       - run: npm ci
 
       - name: Install Chromium
-        run: npx playwright install --with-deps chromium
+        run: npx playwright install --with-deps --only-shell chromium
 
       - name: Run the verification suite
         env:
           SITE_REPOSITORY_URL: ${{ github.server_url }}/${{ github.repository }}
           SITE_BASE_URL: ${{ steps.pages.outputs.base_url }}
-        run: bin/test
+        run: time bin/test
 
       - name: Upload documentation
         id: upload
