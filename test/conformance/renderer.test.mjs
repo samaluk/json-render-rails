@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
-import test from "node:test";
+import { fileURLToPath } from "node:url";
+import test, { after } from "node:test";
 import { JSDOM } from "jsdom";
 import { act, createElement as h } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -8,6 +8,7 @@ import { createDirectiveRegistry, defineDirective, resolvePropValue } from "@jso
 import { JSONUIProvider, Renderer, useBoundProp, useFieldValidation } from "@json-render/react";
 import { renderSpec } from "@json-render/react/server";
 import { z } from "zod";
+import { startRailsRenderer } from "../js/support/rails_html.mjs";
 import {
   chainedActionsSpec,
   completeSpec,
@@ -65,15 +66,13 @@ function reactElement(spec, overrides = {}) {
     h(Renderer, { registry, spec }));
 }
 
-function renderRails(specs) {
-  const result = spawnSync("bundle", ["exec", "ruby", "test/conformance/render.rb"], {
-    input: JSON.stringify(specs),
-    encoding: "utf8",
-    timeout: 30_000,
-  });
-  assert.ifError(result.error);
-  assert.equal(result.status, 0, result.stderr);
-  return result.stdout.trimEnd().split("\n").map((line) => JSON.parse(line));
+const rails = startRailsRenderer(fileURLToPath(new URL("./render.rb", import.meta.url)), { timeout: 30_000 });
+after(rails.stop);
+
+async function renderRails(specs) {
+  const responses = await rails.request(JSON.stringify(specs));
+  assert.equal(responses.length, specs.length);
+  return responses;
 }
 
 function markup(markup) {
@@ -101,6 +100,11 @@ const directives = [defineDirective({
 const directiveOptions = { directives };
 const directiveRuntime = { directives: createDirectiveRegistry(directives) };
 const cases = [
+  {
+    name: "renderer / Unicode line separators stay inside the HTML response",
+    spec: textSpec("first\u2028line\u2029paragraph"),
+    expected: ["first\u2028line\u2029paragraph"],
+  },
   {
     name: "renderer / named header and footer slots plus default content",
     spec: slotSpec,
@@ -223,9 +227,9 @@ const cases = [
   },
 ];
 
-await test("pinned React observations match Rails HTML", async (suite) => {
+test("pinned React observations match Rails HTML", async (suite) => {
   const projections = cases.map(({ spec, options, runtime }) => buildRenderPlan(spec, spec.state ?? {}, runtime ?? options).spec);
-  const responses = renderRails(projections);
+  const responses = await renderRails(projections);
   for (const [index, entry] of cases.entries()) {
     await suite.test(entry.name, () => {
       const project = entry.project ?? texts;
@@ -378,7 +382,7 @@ async function compareClients(spec, compare, actions = {}) {
     assert.equal(init.method, "POST");
     requests += 1;
     const { spec } = JSON.parse(init.body);
-    const [html] = renderRails([spec]);
+    const [html] = await renderRails([spec]);
     return new Response(html, { headers: { "Content-Type": "text/html" } });
   };
 

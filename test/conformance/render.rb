@@ -106,6 +106,9 @@ catalog = JsonRenderRails::Catalog.new(
     ConformanceButtonComponent => {name: "Button"}
   }
 )
-view = ActionController::Base.new.view_context
-renderer = JsonRenderRails::Renderer.new(view_context: view, catalog: catalog)
-JSON.parse($stdin.read).each { |spec| puts JSON.generate(renderer.render(spec).to_s) }
+$stdout.sync = true
+$stdin.each_line do |line|
+  view = ActionController::Base.new.view_context
+  renderer = JsonRenderRails::Renderer.new(view_context: view, catalog: catalog)
+  puts JSON.generate(JSON.parse(line).map { |spec| renderer.render(spec).to_s })
+end
