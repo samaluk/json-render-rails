@@ -21,7 +21,11 @@ async function observeFetch(page) {
   await page.addInitScript(() => {
     window.playgroundStream = { chunks: 0, text: "", ended: false, rendered: false };
     document.addEventListener("json-render:rendered", (event) => {
-      if (!event.detail.partial) window.playgroundStream.rendered = true;
+      const stream = window.playgroundStream;
+      if (!event.detail.partial) stream.rendered = true;
+      else if (!stream.ended && event.target.querySelector("#order-details-toggle")?.checkVisibility()) {
+        stream.streamedToggle = true;
+      }
     });
     const fetch = window.fetch.bind(window);
 
@@ -66,7 +70,7 @@ test("renders a partial Rails response during the stream and preserves a native 
   const serverBodies = [];
   await page.route("**/render", async (route) => {
     const { spec } = route.request().postDataJSON();
-    if (Object.values(spec.elements).some(({ type }) => type === "OrderMetric" || type === "OrderCard")) {
+    if (Object.values(spec.elements).some(({ type }) => type === "OrderCard")) {
       await paused;
     }
     const response = await route.fetch();
@@ -81,7 +85,7 @@ test("renders a partial Rails response during the stream and preserves a native 
     await expect(toggle(page)).toBeVisible();
     await expect(orders(page)).toHaveCount(0);
     expect(serverBodies.some((body) => body.includes('id="order-details-toggle"'))).toBe(true);
-    expect(await page.evaluate(() => window.playgroundStream.ended)).toBe(false);
+    expect(await page.evaluate(() => window.playgroundStream.streamedToggle)).toBe(true);
 
     await toggle(page).check();
     await toggle(page).focus();
