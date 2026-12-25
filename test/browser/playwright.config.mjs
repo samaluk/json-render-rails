@@ -30,7 +30,7 @@ export default defineConfig({
           PIDFILE: join(databaseDirectory, "server.pid"),
           JSON_RENDER_RAILS_PROVIDER: "replay",
           PLAYGROUND_TEST_DATABASE: join(databaseDirectory, "orders.sqlite3"),
-          JSON_RENDER_RAILS_REPLAY_DELAY: "0.35",
+          JSON_RENDER_RAILS_REPLAY_DELAY: "0.12",
         },
         url: baseURL,
         timeout: 30_000,
