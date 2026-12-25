@@ -115,10 +115,11 @@ propTest("a schedule always produces the same page history", { seed: 1, maxRuns:
 for (const name of Object.keys(mutants)) {
   test(`Tear finds, shrinks and replays a controller that ${name}`, async () => {
     // Fixed inputs, independent of PBT_* settings meant for the property above.
-    const options = { testId: name, seed: 5, maxRuns: 1_000, maxShrinkTrials: 150, failureDir: "none", env: {} };
+    const options = { testId: name, seed: 5, maxRuns: 1_000, maxShrinkTrials: 100, failureDir: "none", env: {} };
     const broken = lifecycle(await loadMutant(name));
     const failure = await broken.run(options).then(() => assert.fail("the regression went unnoticed"), (error) => error);
     assert.ok(failure instanceof PropertyFailureError, failure.stack);
+    assert.ok(failure.details.minimalAtoms < failure.details.initialAtoms, failure.message);
 
     const replay = { ...options, replay: failure.token };
     await assert.rejects(broken.run(replay), (error) => {
