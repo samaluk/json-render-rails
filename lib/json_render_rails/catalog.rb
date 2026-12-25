@@ -14,8 +14,10 @@ module JsonRenderRails
 
     require_relative "catalog_types"
 
-    Entry = Data.define(:component, :constructor, :props, :slots, :description)
-    Slot = Data.define(:setter, :collection, :callable, :props)
+    Entry = Data.define(:component, :constructor, :props, :slots, :description, :references)
+    Slot = Data.define(:setter, :collection, :callable, :props, :references)
+    EMPTY_REFERENCES = {}.freeze
+    private_constant :EMPTY_REFERENCES
 
     def initialize(components, overrides: {})
       unless components.is_a?(Array) && overrides.is_a?(Hash) && (overrides.keys - components).empty?
@@ -42,9 +44,9 @@ module JsonRenderRails
         end
 
         constructor = Reflection.constructor(component)
-        props = keyword_props(constructor, options, name)
+        props, references = keyword_props(constructor, options, name)
         slots = reflect_slots(component, options.fetch(:slots, {}))
-        @entries[name] = Entry.new(component:, constructor:, props:, slots:, description: description&.dup&.freeze)
+        @entries[name] = Entry.new(component:, constructor:, props:, slots:, description: description&.dup&.freeze, references:)
       end
       @entries.freeze
     end
@@ -77,9 +79,9 @@ module JsonRenderRails
       {"components" => components}
     end
 
-    def build(type, props, resources: nil, ability: nil, context: nil)
+    def build(type, props, resources: nil, ability: nil, context: nil, preloaded: nil)
       component = entry(type)
-      kwargs = build_kwargs(component.props, props, resources:, ability:, context:)
+      kwargs = build_kwargs(component.props, props, resources:, ability:, context:, preloaded:)
       component.component.new(**kwargs)
     end
 
@@ -93,9 +95,32 @@ module JsonRenderRails
       end
     end
 
-    def slot_kwargs(type, slot, props, resources: nil, ability: nil, context: nil)
+    def slot_kwargs(type, slot, props, resources: nil, ability: nil, context: nil, preloaded: nil)
       definition = entry(type).slots.fetch(slot) { raise InvalidProps, "unknown slot" }
-      build_kwargs(definition.props, props, resources:, ability:, context:)
+      build_kwargs(definition.props, props, resources:, ability:, context:, preloaded:)
+    end
+
+    def referenced_records(elements, keys)
+      requests = Hash.new { |hash, name| hash[name] = [] }
+      keys.each do |key|
+        element = elements[key]
+        next unless element.is_a?(Hash)
+
+        references = references_for(element["type"])
+        next if references.empty?
+
+        props = element["props"]
+        next unless props.is_a?(Hash)
+
+        references.each do |prop, resource_name|
+          ref = props[prop]
+          next unless ref.is_a?(Hash) && ref.size == 2 && ref["resource"] == resource_name
+
+          id = ref["id"]
+          requests[resource_name] << id if id.is_a?(Integer) || (id.is_a?(String) && id.length.between?(1, 128))
+        end
+      end
+      requests
     end
 
     private
@@ -104,9 +129,22 @@ module JsonRenderRails
       @entries.fetch(type) { raise UnknownComponent, "unknown component type" }
     end
 
-    def build_kwargs(types, props, resources:, ability:, context:)
+    def references_for(type)
+      return EMPTY_REFERENCES unless type.is_a?(String)
+
+      if (component = @entries[type])
+        component.references
+      elsif type.include?(".")
+        owner, slot = type.split(".", 2)
+        @entries[owner]&.slots&.[](slot)&.references || EMPTY_REFERENCES
+      else
+        EMPTY_REFERENCES
+      end
+    end
+
+    def build_kwargs(types, props, resources:, ability:, context:, preloaded:)
       value = Types.json_value(props)
-      types.parse(value, "props", Types::Context.new(resources:, ability:, context:))
+      types.parse(value, "props", Types::Context.new(resources:, ability:, context:, preloaded:))
     end
 
     def slot_entry_type(type, name, slot)
@@ -131,8 +169,8 @@ module JsonRenderRails
         end
 
         callable = Reflection.slot_callable(component, definition)
-        props = keyword_props(callable, slot_options, path)
-        result[name.to_s] = Slot.new(setter: Reflection.slot_setter(name, definition), collection: definition.fetch(:collection), callable:, props:)
+        props, references = keyword_props(callable, slot_options, path)
+        result[name.to_s] = Slot.new(setter: Reflection.slot_setter(name, definition), collection: definition.fetch(:collection), callable:, props:, references:)
       end.freeze
     end
 
@@ -155,6 +193,7 @@ module JsonRenderRails
         raise InvalidDefinition, "#{path} excludes a record reference keyword"
       end
 
+      reference_names = {}
       fields = {}
       required = []
       keywords.merge(extras.to_h { |key| [key, :key] }).each do |name, kind|
@@ -166,14 +205,16 @@ module JsonRenderRails
         type = props.fetch(name) { signature&.kwarg_types&.[](name) }
         fields[name.to_s] =
           if references.key?(name)
-            Types.reference(references.fetch(name), type, "#{path}.#{name}")
+            resource_name = references.fetch(name)
+            reference_names[name.to_s] = String.new(resource_name.to_s).freeze
+            Types.reference(resource_name, type, "#{path}.#{name}")
           else
             Types.compile(type, "#{path}.#{name}")
           end
         required << name.to_s if kind == :keyreq
       end
 
-      Types.shape(fields, required)
+      [Types.shape(fields, required), reference_names.freeze]
     end
 
     def check_options(options, keys, path)

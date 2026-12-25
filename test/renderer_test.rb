@@ -81,6 +81,27 @@ module RendererFixtures
       tag.div(data: {json_render_key: "app-key"})
     end
   end
+
+  class RecordItemComponent < ViewComponent::Base
+    extend T::Sig
+
+    sig { params(item: T.untyped).void }
+    def initialize(item:)
+      @item = item
+    end
+
+    def call
+      tag.p(@item.fetch(:label))
+    end
+  end
+
+  class RecordPanelComponent < ViewComponent::Base
+    renders_one :featured, RecordItemComponent
+
+    def call
+      tag.section { safe_join([featured, content]) }
+    end
+  end
 end
 
 class RendererTest < Minitest::Test
@@ -201,6 +222,51 @@ class RendererTest < Minitest::Test
     assert_raises(JsonRenderRails::Renderer::InvalidSpec) { @renderer.render(spec("0", oversized)) }
     assert_raises(JsonRenderRails::Renderer::InvalidSpec) { @renderer.render(spec("x", "x" => text(deep_json))) }
     assert_raises(JsonRenderRails::Renderer::InvalidSpec) { @renderer.render(spec("x", "x" => text(long_value))) }
+  end
+
+  def test_batches_record_references_across_components_and_slots
+    records = {1 => {label: "First"}, 2 => {label: "Second"}}
+    calls = []
+    resources = Object.new
+    resources.define_singleton_method(:resolve_many) do |name, ids, ability:, context: nil|
+      calls << [name, ids, ability, context]
+      ids.each_with_object({}) { |id, out| out[id] = records[id] if records.key?(id) }
+    end
+    resources.define_singleton_method(:resolve) { |*| raise "expected batched resolve_many" }
+
+    catalog = JsonRenderRails::Catalog.new(
+      [RendererFixtures::RecordPanelComponent, RendererFixtures::RecordItemComponent],
+      overrides: {
+        RendererFixtures::RecordItemComponent => {references: {item: :items}},
+        RendererFixtures::RecordPanelComponent => {slots: {featured: {references: {item: :items}}}}
+      }
+    )
+    renderer = JsonRenderRails::Renderer.new(
+      view_context: ActionController::Base.new.view_context,
+      catalog: catalog,
+      resources: resources,
+      ability: :ability,
+      context: {account_id: 1}
+    )
+
+    elements = {
+      "panel" => {"type" => "RecordPanel", "children" => %w[a b], "slots" => {"featured" => ["slot"]}},
+      "slot" => {"type" => "RecordPanel.featured", "props" => {"item" => {"resource" => "items", "id" => 1}}},
+      "a" => {"type" => "RecordItem", "props" => {"item" => {"resource" => "items", "id" => 1}}},
+      "b" => {"type" => "RecordItem", "props" => {"item" => {"resource" => "items", "id" => 2}}},
+      "orphan" => {"type" => "RecordItem", "props" => {"item" => {"resource" => "items", "id" => 99}}}
+    }
+    html = parse(renderer.render(spec("panel", elements)))
+    assert_equal %w[First First Second], html.css("p").map(&:text)
+    assert_equal [["items", [1, 2, 1], :ability, {account_id: 1}]], calls
+
+    denied = elements.merge(
+      "panel" => {"type" => "RecordPanel", "children" => %w[a denied]},
+      "denied" => {"type" => "RecordItem", "props" => {"item" => {"resource" => "items", "id" => 99}}}
+    )
+    assert_raises(JsonRenderRails::Catalog::InvalidProps) { renderer.render(spec("panel", denied)) }
+    partial = parse(renderer.render(spec("panel", denied), partial: true))
+    assert_equal ["First"], partial.css("p").map(&:text)
   end
 
   private

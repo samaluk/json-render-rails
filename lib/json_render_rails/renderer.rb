@@ -44,8 +44,10 @@ module JsonRenderRails
       return EMPTY if partial && root.nil?
       raise InvalidSpec, "Expected a root element key" unless element_key?(root)
 
-      validate_tree(root, elements, partial, {}, 0)
-      render_element(root, elements, partial)
+      seen = {}
+      validate_tree(root, elements, partial, seen, 0)
+      access = with_preloaded_references(elements, seen.keys)
+      render_element(root, elements, partial, access)
     end
 
     private
@@ -148,23 +150,40 @@ module JsonRenderRails
       end
     end
 
-    def build_component(element, partial)
+    def with_preloaded_references(elements, keys)
+      resources = @access[:resources]
+      ability = @access[:ability]
+      return @access unless resources&.respond_to?(:resolve_many) && ability
+
+      requests = @catalog.referenced_records(elements, keys)
+      return @access if requests.empty?
+
+      preloaded = {}
+      requests.each do |name, ids|
+        preloaded[name] = resources.resolve_many(name, ids, ability: ability, context: @access[:context])
+      rescue Resources::Error
+        preloaded[name] = {}
+      end
+      @access.merge(preloaded: preloaded).freeze
+    end
+
+    def build_component(element, partial, access)
       return if partial && !element["type"]
 
-      @catalog.build(element["type"], element.fetch("props", {}), **@access)
+      @catalog.build(element["type"], element.fetch("props", {}), **access)
     rescue Catalog::InvalidProps
       raise unless partial
     end
 
-    def render_element(key, elements, partial)
+    def render_element(key, elements, partial, access)
       element = elements[key]
       return EMPTY unless element
 
-      component = build_component(element, partial)
+      component = build_component(element, partial, access)
       return EMPTY unless component
 
       children = element.fetch("children", [])
-      slots = slot_contents(element, elements, partial)
+      slots = slot_contents(element, elements, partial, access)
       html = if children.empty? && slots.empty?
         component.render_in(@view_context)
       else
@@ -173,16 +192,16 @@ module JsonRenderRails
             if slot_children.empty?
               component.public_send(setter, **kwargs)
             else
-              component.public_send(setter, **kwargs) { render_children(slot_children, elements, partial) }
+              component.public_send(setter, **kwargs) { render_children(slot_children, elements, partial, access) }
             end
           end
-          render_children(children, elements, partial)
+          render_children(children, elements, partial, access)
         end
       end
       mark_root(html, key, hidden: element["hidden"])
     end
 
-    def slot_contents(element, elements, partial)
+    def slot_contents(element, elements, partial, access)
       type = element["type"]
       supplied = element.fetch("slots", {})
       return [] if supplied.empty?
@@ -196,16 +215,16 @@ module JsonRenderRails
 
         groups = slot.fetch(:collection) ? keys.map { |key| [key] } : [keys]
         groups.filter_map do |group|
-          slot_entry(type, name, slot, group, elements, partial)
+          slot_entry(type, name, slot, group, elements, partial, access)
         end
       end
     end
 
-    def slot_entry(type, name, slot, keys, elements, partial)
+    def slot_entry(type, name, slot, keys, elements, partial, access)
       entry_type = slot[:entry_type]
       virtual = entry_type && keys.find { |key| elements.fetch(key)["type"] == entry_type }
       unless virtual
-        kwargs = @catalog.slot_kwargs(type, name, {}, **@access)
+        kwargs = @catalog.slot_kwargs(type, name, {}, **access)
         return [slot.fetch(:setter), kwargs, keys]
       end
 
@@ -215,14 +234,14 @@ module JsonRenderRails
       if !entry.fetch("slots", {}).empty? || entry["hidden"]
         raise InvalidSpec, "A typed slot entry accepts props and default children"
       end
-      kwargs = @catalog.slot_kwargs(type, name, entry.fetch("props", {}), **@access)
+      kwargs = @catalog.slot_kwargs(type, name, entry.fetch("props", {}), **access)
       [slot.fetch(:setter), kwargs, entry.fetch("children", [])]
     rescue Catalog::InvalidProps
       raise unless partial
     end
 
-    def render_children(keys, elements, partial)
-      @view_context.safe_join(keys.map { |key| render_element(key, elements, partial) })
+    def render_children(keys, elements, partial, access)
+      @view_context.safe_join(keys.map { |key| render_element(key, elements, partial, access) })
     end
 
     def mark_root(html, key, hidden:)
