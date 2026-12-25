@@ -3,7 +3,11 @@
 module JsonRenderRails
   class Catalog
     module Types
-      Context = Data.define(:resources, :ability, :context)
+      Context = Data.define(:resources, :ability, :context, :preloaded) do
+        def initialize(resources:, ability:, context:, preloaded: nil)
+          super
+        end
+      end
       Value = Data.define(:schema, :parser) do
         def parse(value, path, context)
           parser.call(value, path, context)
@@ -183,7 +187,11 @@ module JsonRenderRails
           raise ReferenceUnavailable, "#{path} reference is unavailable"
         end
 
-        record = context.resources.resolve(name, value.fetch("id"), ability: context.ability, context: context.context)
+        record = if context.preloaded&.key?(name)
+          context.preloaded.fetch(name)[value.fetch("id")]
+        else
+          context.resources.resolve(name, value.fetch("id"), ability: context.ability, context: context.context)
+        end
         unless record && (!type || type.valid?(record))
           raise ReferenceUnavailable, "#{path} reference is unavailable"
         end

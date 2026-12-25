@@ -113,16 +113,54 @@ module JsonRenderRails
       id = cast_value(resource.model, primary_key, id, nullable: false)
       relation = authorized_relation(resource, ability, context)
       record = relation.where(primary_key => id).first
-      if record && ability.can?(resource.action, record) && resource.reference_fields.all? { |field| ability.can?(resource.action, record, field) }
-        return record
-      end
+      return record if record && authorized_record?(resource, record, ability)
 
       raise Error, "Record reference unavailable"
     rescue Error, CanCan::Error
       raise Error, "Record reference unavailable"
     end
 
+    def resolve_many(name, ids, ability:, context: nil)
+      resource = resource_for(name)
+      authorization_rules(resource, ability)
+      primary_key = resource.model.primary_key
+      cast_by_raw = {}
+      ids.each do |raw_id|
+        next if cast_by_raw.key?(raw_id)
+
+        begin
+          cast_by_raw[raw_id] = cast_value(resource.model, primary_key, raw_id, nullable: false)
+        rescue Error
+          next
+        end
+      end
+      return {} if cast_by_raw.empty?
+
+      relation = authorized_relation(resource, ability, context)
+      key_type = resource.model.type_for_attribute(primary_key)
+      records_by_id = {}
+      cast_by_raw.values.uniq.each_slice(500) do |batch|
+        relation.where(primary_key => batch).each do |record|
+          next unless authorized_record?(resource, record, ability)
+
+          records_by_id[key_type.serialize(record[primary_key])] = record
+        end
+      end
+
+      cast_by_raw.each_with_object({}) do |(raw_id, cast_id), resolved|
+        record = records_by_id[cast_id]
+        resolved[raw_id] = record if record
+      end
+    rescue CanCan::Error
+      raise Error, "Record reference unavailable"
+    end
+
     private
+
+    def authorized_record?(resource, record, ability)
+      ability.can?(resource.action, record) &&
+        resource.reference_fields.all? { |field| ability.can?(resource.action, record, field) }
+    end
 
     def resource_for(name)
       raise Error, "Unknown resource" unless name.is_a?(String) && @resources.key?(name)

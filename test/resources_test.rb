@@ -155,6 +155,29 @@ class ResourcesTest < Minitest::Test
     assert_equal 12, @registry.resolve("orders", 12, ability: @ability).id
   end
 
+  def test_resolve_many_batches_authorized_records_and_enforces_field_and_ability_rules
+    queries = 0
+    subscription = ActiveSupport::Notifications.subscribe("sql.active_record") do |*, payload|
+      queries += 1 unless payload[:name] == "SCHEMA"
+    end
+    resolved = @registry.resolve_many("orders", [11, 11, 12, 13, 14, "11 OR 1=1"], ability: @ability)
+    assert_equal 1, queries
+    assert_equal [11, 12], resolved.keys.sort
+    assert_equal 11, resolved[11].id
+    assert_equal 12, resolved[12].id
+
+    @ability = Ability.new do
+      can :read, Order, account_id: 1
+      cannot :read, Order, [:total_cents], status: :shipped
+    end
+    assert_equal [11], @registry.resolve_many("orders", [11, 12], ability: @ability).keys
+
+    @ability = Ability.new { can(:read, Order) { |order| order.account_id == 1 } }
+    assert_error { @registry.resolve_many("orders", [11], ability: @ability) }
+  ensure
+    ActiveSupport::Notifications.unsubscribe(subscription) if subscription
+  end
+
   def test_custom_ability_actions_apply_to_both_entry_points
     @registry = registry(action: :report)
     assert_empty query
