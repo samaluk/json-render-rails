@@ -118,22 +118,26 @@ export class JsonRenderController extends Controller {
       const reader = response.body.getReader();
       const stream = createRailsSpecStream();
       const decoder = new TextDecoder("utf-8", { fatal: true });
+      const { signal } = session.abort;
+      const cancel = () => reader.cancel().catch(() => {});
+      signal.addEventListener("abort", cancel, { once: true });
       let complete = false;
       try {
-        while (!session.abort.signal.aborted) {
+        while (!signal.aborted) {
           const { done, value } = await reader.read();
-          if (done || session.abort.signal.aborted) break;
+          if (done || signal.aborted) break;
           if (stream.push(decoder.decode(value, { stream: true }))) {
             await this.publish(session, stream.getResult(), true);
           }
         }
-        if (session.abort.signal.aborted) return;
+        if (signal.aborted) return;
         stream.push(decoder.decode());
         stream.finish();
         await this.publish(session, stream.getResult(), false);
         complete = true;
       } finally {
-        if (!complete) await reader.cancel().catch(() => {});
+        signal.removeEventListener("abort", cancel);
+        if (!complete) cancel();
         reader.releaseLock();
       }
       if (this.session === session) this.setStatus("");

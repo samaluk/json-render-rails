@@ -119,7 +119,7 @@ test("renders a partial Rails response during the stream and preserves a native 
   expect(exceptions).toEqual([]);
 });
 
-test("a superseded stream cancels its reader without changing the active generation", async ({ page }) => {
+test("stalled readers are cancelled on replacement and Turbo navigation", async ({ page }) => {
   await page.addInitScript(() => {
     const fetch = window.fetch.bind(window);
     const streams = [];
@@ -141,6 +141,7 @@ test("a superseded stream cancels its reader without changing the active generat
         pull() { stream.waiting = true; },
         cancel() { stream.cancelled = true; },
       }, { highWaterMark: 0 });
+      stream.body = body;
       return new Response(body, { headers: { "Content-Type": "application/x-ndjson" } });
     };
   });
@@ -151,15 +152,22 @@ test("a superseded stream cancels its reader without changing the active generat
 
   await generate(page);
   await expect(output(page).getByRole("heading")).toHaveText("Replacement dashboard");
-  await page.evaluate(() => window.testStreams[0].controller.enqueue(new TextEncoder().encode(
-    '{"op":"replace","path":"/elements/dashboard/props/title","value":"Late dashboard"}\n',
-  )));
-  await expect.poll(() => page.evaluate(() => window.testStreams[0].cancelled)).toBe(true);
+  const released = (index) => page.evaluate((index) => {
+    const stream = window.testStreams[index];
+    return stream.cancelled && !stream.body.locked;
+  }, index);
+  await expect.poll(() => released(0)).toBe(true);
   await expect(workspace(page).getByRole("status")).toHaveText("Generating…");
 
   await page.evaluate(() => window.testStreams[1].controller.close());
   await expect(workspace(page).getByRole("status")).toBeEmpty();
   await expect(output(page).getByRole("heading")).toHaveText("Replacement dashboard");
+
+  await generate(page);
+  await expect.poll(() => page.evaluate(() => window.testStreams[2].waiting)).toBe(true);
+  await page.getByRole("link", { name: "Component example" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Render a registered component");
+  await expect.poll(() => released(2)).toBe(true);
 });
 
 test("reconnects inside a Turbo Frame and replaces data when the demo session switches accounts", async ({ page }) => {
