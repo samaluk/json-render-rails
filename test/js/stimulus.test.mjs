@@ -226,3 +226,26 @@ test("an edit is dropped when its key returns as a different kind of control", a
   assert.equal(output.firstElementChild.value, "yes");
   assert.deepEqual(kept, []);
 });
+
+test("SpecStream checks intermediate node and depth limits even when later lines undo the write", () => {
+  const initial = line("add", "/state", { rows: Array(19_996).fill(0) });
+  const remove = line("remove", "/state/a");
+  const stream = createRailsSpecStream();
+  stream.push(initial + line("add", "/state/a", 1).repeat(3));
+  assert.equal(stream.getResult().state.a, 1);
+  assert.throws(() => createRailsSpecStream().push(initial + line("add", "/state/a/b", 1) + remove),
+    /Invalid json-render specification/);
+
+  const nested = Array.from({ length: 39 }).reduce((value) => [value], 1);
+  assert.throws(() => createRailsSpecStream().push(line("add", "/state", {}) + line("add", "/state/a", nested) + remove),
+    /Invalid json-render specification/);
+});
+
+test("SpecStream bounds expanded copies including JSON escaping", () => {
+  const initial = line("add", "/state", { text: "\n".repeat(60_000) });
+  const copies = '{"op":"copy","from":"/state/text","path":"/state/copies/-"}\n';
+  const stream = createRailsSpecStream();
+  stream.push(initial + copies.repeat(3));
+  assert.equal(stream.getResult().state.copies.length, 3);
+  assert.throws(() => createRailsSpecStream().push(initial + copies.repeat(4)), /Invalid json-render specification/);
+});
